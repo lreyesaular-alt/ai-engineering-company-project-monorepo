@@ -1,10 +1,10 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "../lib/api";
-import { clearToken, getToken } from "../lib/auth";
+import { getToken } from "../lib/auth";
 
 type Summary = {
   total_records: number;
@@ -60,11 +60,6 @@ export default function Home() {
     loadSummary();
   }, [router]);
 
-  function handleLogout() {
-    clearToken();
-    router.push("/login");
-  }
-
   function getCategoryLabel(value: string) {
     switch (value) {
       case "CUSTOMER_COMPLAINT":
@@ -96,52 +91,24 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-100 p-8">
+    <main className="min-h-screen bg-zinc-100 p-8 text-zinc-900">
       <div className="mx-auto max-w-6xl">
         <header className="mb-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-zinc-500">
-                BRASALAND
-              </p>
+          <p className="text-sm font-medium text-zinc-500">
+            BRASALAND
+          </p>
 
-              <h1 className="text-3xl font-bold text-zinc-900">
-                Incident Management
-              </h1>
+          <h1 className="text-3xl font-bold text-zinc-900">
+            Dashboard
+          </h1>
 
-              <p className="mt-1 text-zinc-600">
-                Resumen de incidentes registrados.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href="/incidents"
-                className="rounded-lg bg-black px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-zinc-800"
-              >
-                Ver incidentes
-              </Link>
-
-              <Link
-                href="/account/profile"
-                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-center text-sm font-medium text-zinc-900 transition hover:bg-zinc-50"
-              >
-                Mi perfil
-              </Link>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-center text-sm font-medium text-zinc-900 transition hover:bg-zinc-50"
-              >
-                Cerrar sesión
-              </button>
-            </div>
-          </div>
+          <p className="mt-1 text-zinc-600">
+            Resumen de incidentes registrados.
+          </p>
         </header>
 
         {loading && (
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
             Cargando resumen...
           </div>
         )}
@@ -169,7 +136,7 @@ export default function Home() {
         {!loading && !error && summary && (
           <>
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border bg-white p-5 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-zinc-500">
                   Total incidentes
                 </p>
@@ -179,7 +146,7 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-white p-5 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-zinc-500">
                   Abiertos
                 </p>
@@ -189,7 +156,7 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-white p-5 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-zinc-500">
                   Cerrados
                 </p>
@@ -199,7 +166,7 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="rounded-xl border bg-white p-5 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
                 <p className="text-sm text-zinc-500">
                   Satisfacción media
                 </p>
@@ -211,7 +178,7 @@ export default function Home() {
             </section>
 
             <section className="mt-8 grid gap-6 lg:grid-cols-2">
-              <div className="rounded-xl border bg-white p-6 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-zinc-900">
                   Incidentes por categoría
                 </h2>
@@ -222,7 +189,7 @@ export default function Home() {
                   ).map(([category, count]) => (
                     <div
                       key={category}
-                      className="flex items-center justify-between border-b pb-2 last:border-0"
+                      className="flex items-center justify-between border-b border-zinc-200 pb-2 last:border-0"
                     >
                       <span className="text-sm text-zinc-600">
                         {getCategoryLabel(category)}
@@ -236,7 +203,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="rounded-xl border bg-white p-6 shadow-sm">
+              <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-zinc-900">
                   Incidentes por estado
                 </h2>
@@ -247,7 +214,7 @@ export default function Home() {
                   ).map(([status, count]) => (
                     <div
                       key={status}
-                      className="flex items-center justify-between border-b pb-2 last:border-0"
+                      className="flex items-center justify-between border-b border-zinc-200 pb-2 last:border-0"
                     >
                       <span className="text-sm text-zinc-600">
                         {getStatusLabel(status)}
