@@ -14,6 +14,7 @@ from services.api.models import Incident
 from services.api.routers.inventory import router as inventory_router
 from services.api.routers.incidents import router as incidents_router
 from services.api.routers.tasks import router as tasks_router
+from services.api.routers.telemetry import router as telemetry_router
 
 
 app = FastAPI(
@@ -263,3 +264,10 @@ app.include_router(tasks_router)
 # ============================================================
 
 app.include_router(incidents_router)
+
+
+# ============================================================
+# ROUTER DE TELEMETRÍA
+# ============================================================
+
+app.include_router(telemetry_router)
