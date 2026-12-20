@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -131,7 +132,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
+      <main className="flex min-h-screen items-center justify-center bg-zinc-100 p-6 text-zinc-900">
         <p>Cargando perfil...</p>
       </main>
     );
@@ -139,7 +140,7 @@ export default function ProfilePage() {
 
   if (error && !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
+      <main className="flex min-h-screen items-center justify-center bg-zinc-100 p-6">
         <div className="w-full max-w-md rounded-xl border bg-white p-6 shadow">
           <p className="text-sm text-red-600">{error}</p>
 
@@ -156,7 +157,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-100 p-8">
+    <main className="min-h-screen bg-zinc-100 p-8 text-zinc-900">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <div>
@@ -182,7 +183,7 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
           <form onSubmit={handleSave} className="space-y-5">
             <div>
               <label
@@ -197,7 +198,7 @@ export default function ProfilePage() {
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 
@@ -214,7 +215,7 @@ export default function ProfilePage() {
                 type="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 
@@ -231,7 +232,7 @@ export default function ProfilePage() {
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 

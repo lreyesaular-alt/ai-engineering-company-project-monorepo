@@ -182,10 +182,15 @@ export default function IncidentsPage() {
                 onChange={(event) =>
                   setCategory(event.target.value)
                 }
-                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                style={{ colorScheme: "light" }}
               >
                 {categories.map((item) => (
-                  <option key={item} value={item}>
+                  <option
+                    key={item}
+                    value={item}
+                    className="bg-white text-zinc-900"
+                  >
                     {item === "ALL"
                       ? "Todas"
                       : getCategoryLabel(item)}
@@ -208,10 +213,15 @@ export default function IncidentsPage() {
                 onChange={(event) =>
                   setStatus(event.target.value)
                 }
-                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                style={{ colorScheme: "light" }}
               >
                 {statuses.map((item) => (
-                  <option key={item} value={item}>
+                  <option
+                    key={item}
+                    value={item}
+                    className="bg-white text-zinc-900"
+                  >
                     {item === "ALL"
                       ? "Todos"
                       : getStatusLabel(item)}

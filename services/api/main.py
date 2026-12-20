@@ -1,5 +1,4 @@
-
-from io import BytesIO
+﻿from io import BytesIO
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -13,6 +12,7 @@ from services.api.auth.users_routes import router as users_router
 from services.api.database import engine
 from services.api.models import Incident
 from services.api.routers.inventory import router as inventory_router
+from services.api.routers.incidents import router as incidents_router
 from services.api.routers.tasks import router as tasks_router
 
 
@@ -32,6 +32,9 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://192.168.0.185:3001",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -202,7 +205,7 @@ async def analyze_incidents(file: UploadFile = File(...)):
                 if total_size > max_size:
                     raise HTTPException(
                         status_code=413,
-                        detail="El CSV supera el l?mite de 10 MB.",
+                        detail="El CSV supera el límite de 10 MB.",
                     )
 
                 destination.write(chunk)
@@ -210,7 +213,7 @@ async def analyze_incidents(file: UploadFile = File(...)):
         if total_size == 0:
             raise HTTPException(
                 status_code=400,
-                detail="El archivo est? vac?o.",
+                detail="El archivo está vacío.",
             )
 
         task = analyze_incidents_csv_task.delay(str(file_path))
@@ -223,7 +226,7 @@ async def analyze_incidents(file: UploadFile = File(...)):
         file_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=503,
-            detail="No se pudo enviar el an?lisis a Celery.",
+            detail="No se pudo enviar el análisis a Celery.",
         ) from error
 
     finally:
@@ -253,3 +256,10 @@ app.include_router(inventory_router)
 # ============================================================
 
 app.include_router(tasks_router)
+
+
+# ============================================================
+# ROUTER DE INCIDENTES
+# ============================================================
+
+app.include_router(incidents_router)

@@ -1,9 +1,11 @@
 from pathlib import Path
 
 import pandas as pd
+from sqlmodel import Session, select
+from sqlalchemy import func
 
-from database import Base, SessionLocal, engine
-from models import Incident
+from services.api.database import engine
+from services.api.models import Incident
 
 
 VALID_LOCATIONS = {
@@ -28,8 +30,6 @@ VALID_STATUSES = {
 
 
 def load_valid_incidents() -> pd.DataFrame:
-    """Load and validate incidents from the source CSV."""
-
     project_root = Path(__file__).resolve().parents[2]
     file_path = project_root / "data" / "raw" / "incidents.csv"
 
@@ -38,10 +38,7 @@ def load_valid_incidents() -> pd.DataFrame:
             f"No se encontró el archivo: {file_path}"
         )
 
-    df = pd.read_csv(
-        file_path,
-        encoding="utf-8",
-    )
+    df = pd.read_csv(file_path, encoding="utf-8")
 
     invalid_location = (
         df["location_id"].isna()
@@ -104,65 +101,68 @@ def load_valid_incidents() -> pd.DataFrame:
         | invalid_status
     )
 
-    return df[~invalid_any].copy()
+    valid_df = df[~invalid_any].copy()
+
+    print(f"Registros originales: {len(df)}")
+    print(f"Registros válidos: {len(valid_df)}")
+    print(f"Registros descartados: {invalid_any.sum()}")
+
+    return valid_df
 
 
 def seed_database() -> None:
-    """Create the database and load valid incidents."""
 
-    Base.metadata.create_all(bind=engine)
+    with Session(engine) as db:
 
-    db = SessionLocal()
+        try:
+            existing_count = db.exec(
+                select(func.count()).select_from(Incident)
+            ).one()
 
-    try:
-        existing_count = db.query(Incident).count()
+            if existing_count > 0:
+                print(
+                    f"La base de datos ya contiene "
+                    f"{existing_count} incidentes."
+                )
+                return
 
-        if existing_count > 0:
+            df = load_valid_incidents()
+
+            incidents = []
+
+            for _, row in df.iterrows():
+
+                score = pd.to_numeric(
+                    row["satisfaction_score"],
+                    errors="coerce",
+                )
+
+                incident = Incident(
+                    location_id=str(row["location_id"]),
+                    category=str(row["category"]),
+                    description=str(row["description"]),
+                    reporter_id=str(row["reporter_id"]),
+                    status=str(row["status"]),
+                    satisfaction_score=(
+                        float(score)
+                        if pd.notna(score)
+                        else None
+                    ),
+                )
+
+                incidents.append(incident)
+
+            db.add_all(incidents)
+            db.commit()
+
             print(
-                f"La base de datos ya contiene "
-                f"{existing_count} incidentes."
-            )
-            return
-
-        df = load_valid_incidents()
-
-        incidents = []
-
-        for _, row in df.iterrows():
-            score = pd.to_numeric(
-                row["satisfaction_score"],
-                errors="coerce",
+                f"Seed completado: "
+                f"{len(incidents)} incidentes cargados."
             )
 
-            incident = Incident(
-                location_id=str(row["location_id"]),
-                category=str(row["category"]),
-                description=str(row["description"]),
-                reporter_id=str(row["reporter_id"]),
-                status=str(row["status"]),
-                satisfaction_score=(
-                    float(score)
-                    if pd.notna(score)
-                    else None
-                ),
-            )
-
-            incidents.append(incident)
-
-        db.add_all(incidents)
-        db.commit()
-
-        print(
-            f"Seed completado: "
-            f"{len(incidents)} incidentes cargados."
-        )
-
-    except Exception:
-        db.rollback()
-        raise
-
-    finally:
-        db.close()
+        except Exception:
+            db.rollback()
+            raise
 
 
 if __name__ == "__main__":
