@@ -1,7 +1,9 @@
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.api.auth.dependencies import get_current_user
 from services.api.database import get_db
 from services.api.models import Ingredient, IngredientEntry, IngredientExit
 from services.api.schemas import (
@@ -18,6 +20,7 @@ from services.api.schemas import (
 router = APIRouter(
     prefix="/inventory",
     tags=["Inventory"],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -151,6 +154,7 @@ def get_product(
 def create_inbound_order(
     entry_data: IngredientEntryCreate,
     db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
     ingredient = db.get(
         Ingredient,
@@ -168,7 +172,7 @@ def create_inbound_order(
         quantity=entry_data.quantity,
         supplier_name=entry_data.supplier_name,
         location_id=entry_data.location_id,
-        user_uuid=entry_data.user_uuid,
+        user_uuid=str(current_user["id"]),
     )
 
     db.add(entry)
@@ -186,6 +190,7 @@ def create_inbound_order(
 def create_outbound_order(
     exit_data: IngredientExitCreate,
     db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
 ):
     ingredient = db.get(
         Ingredient,
@@ -225,7 +230,7 @@ def create_outbound_order(
         quantity=exit_data.quantity,
         reason=exit_data.reason,
         location_id=exit_data.location_id,
-        user_uuid=exit_data.user_uuid,
+        user_uuid=str(current_user["id"]),
     )
 
     db.add(exit_record)
