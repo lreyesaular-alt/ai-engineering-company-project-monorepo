@@ -1,35 +1,136 @@
-
+﻿
 "use client";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import {
+  FormEvent,
+  Suspense,
+  useEffect,
+  useState,
+} from "react";
+import {
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 import {
   createOutboundOrder,
-  getIngredient,
   getIngredients,
+  getInventoryLocation,
   getUserUuid,
+  formatInventoryMoney,
+  INVENTORY_LOCATIONS,
   Ingredient,
+  WasteReason,
 } from "../../../../../lib/inventory";
 import { getToken } from "../../../../../lib/auth";
+
+const fieldClass =
+  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500 disabled:bg-zinc-100 disabled:opacity-60";
+
+const labelClass =
+  "mb-2 block text-sm font-medium text-zinc-700";
+
+const WASTE_REASONS: {
+  value: WasteReason;
+  label: string;
+}[] = [
+  {
+    value: "expired",
+    label: "Producto caducado",
+  },
+  {
+    value: "kitchen_error",
+    label: "Error de cocina",
+  },
+  {
+    value: "theft_suspected",
+    label: "Sospecha de sustracción",
+  },
+];
 
 function OutboundPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [ingredientId, setIngredientId] = useState("");
-  const [selectedIngredient, setSelectedIngredient] =
-    useState<Ingredient | null>(null);
-  const [quantity, setQuantity] = useState("");
-  const [reason, setReason] = useState<"consumption" | "waste">(
-    "consumption"
+
+  const [ingredientId, setIngredientId] = useState(
+    searchParams.get("ingredient") ?? ""
   );
-  const [locationId, setLocationId] = useState("1");
+
+  const [locationId, setLocationId] = useState(() => {
+    const requested = searchParams.get("location");
+
+    return INVENTORY_LOCATIONS.some(
+      (item) => String(item.id) === requested
+    )
+      ? requested!
+      : "1";
+  });
+  const [quantity, setQuantity] = useState("");
+
+  const [reason, setReason] = useState<
+    "consumption" | "waste"
+  >("consumption");
+
+  const [wasteReason, setWasteReason] = useState<
+    WasteReason | ""
+  >("");
+
+  const [unitCost, setUnitCost] = useState("");
+  const [costReference, setCostReference] = useState("");
+
   const [loading, setLoading] = useState(true);
-  const [stockLoading, setStockLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [refresh, setRefresh] = useState(0);
+
+  const location = getInventoryLocation(
+    Number(locationId)
+  );
+
+  const ingredient = ingredients.find(
+    (item) => String(item.id) === ingredientId
+  );
+
+  const availableStock =
+    ingredient?.current_stock ?? 0;
+
+  const amount = Number(quantity);
+  const cost = Number(unitCost);
+  const totalWasteCost = amount * cost;
+
+  const isWaste = reason === "waste";
+
+  const validQuantity =
+    Number.isFinite(amount) && amount > 0;
+
+  const exceedsStock =
+    !loading &&
+    !!ingredient &&
+    validQuantity &&
+    amount > availableStock;
+
+  const validWasteCost =
+    Number.isFinite(cost) &&
+    Number.isFinite(totalWasteCost) &&
+    cost > 0 &&
+    totalWasteCost > 0;
+
+  const validWaste =
+    wasteReason !== "" &&
+    validWasteCost &&
+    costReference.trim().length > 0 &&
+    costReference.trim().length <= 255;
+
+  const canSubmit =
+    !loading &&
+    !submitting &&
+    !!ingredient &&
+    !!location &&
+    validQuantity &&
+    !exceedsStock &&
+    (!isWaste || validWaste);
 
   useEffect(() => {
     if (!getToken()) {
@@ -37,100 +138,80 @@ function OutboundPageContent() {
       return;
     }
 
-    async function load() {
-      try {
-        setLoading(true);
-        setError("");
+    let active = true;
 
-        const data = await getIngredients();
+    async function load() {
+      setLoading(true);
+      setIngredients([]);
+      setError("");
+
+      try {
+        const data = await getIngredients(
+          Number(locationId)
+        );
+
+        if (!active) return;
+
         setIngredients(data);
 
-        const selected = searchParams.get("ingredient");
-
-        if (
-          selected &&
+        setIngredientId((current) =>
           data.some(
-            (ingredient) => String(ingredient.id) === selected
+            (item) => String(item.id) === current
           )
-        ) {
-          setIngredientId(selected);
-        }
+            ? current
+            : ""
+        );
       } catch (err) {
+        if (!active) return;
+
         setError(
           err instanceof Error
             ? err.message
-            : "No se pudieron cargar los ingredientes."
+            : "No se pudieron consultar las existencias."
         );
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     load();
-  }, [router, searchParams]);
 
-  useEffect(() => {
-    if (!ingredientId) {
-      setSelectedIngredient(null);
-      return;
-    }
+    return () => {
+      active = false;
+    };
+  }, [router, locationId, refresh]);
 
-    async function loadStock() {
-      try {
-        setStockLoading(true);
-        setError("");
+  function clearFeedback() {
+    setError("");
+    setMessage("");
+  }
 
-        const ingredient = await getIngredient(Number(ingredientId));
-
-        setSelectedIngredient(ingredient);
-      } catch (err) {
-        setSelectedIngredient(null);
-        setError(
-          err instanceof Error
-            ? err.message
-            : "No se pudo consultar el stock."
-        );
-      } finally {
-        setStockLoading(false);
-      }
-    }
-
-    loadStock();
-  }, [ingredientId]);
-
-  const requestedQuantity = Number(quantity) || 0;
-
-  const availableStock =
-    selectedIngredient?.current_stock ?? 0;
-
-  const exceedsStock =
-    requestedQuantity > 0 &&
-    requestedQuantity > availableStock;
+  function clearWasteFields() {
+    setWasteReason("");
+    setUnitCost("");
+    setCostReference("");
+  }
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
-    setError("");
-    setMessage("");
+    clearFeedback();
 
-    if (!ingredientId) {
-      setError("Selecciona un ingrediente.");
-      return;
-    }
-
-    if (!requestedQuantity || requestedQuantity <= 0) {
-      setError("Introduce una cantidad válida.");
-      return;
-    }
-
-    if (exceedsStock) {
+    if (!canSubmit || !ingredient || !location) {
       setError(
-        `No puedes registrar ${requestedQuantity} ${
-          selectedIngredient?.unit ?? ""
-        }. Solo hay ${availableStock} disponibles.`
+        "Comprueba el ingrediente, las existencias y los datos de la salida."
       );
+      return;
+    }
+
+    const userUuid = getUserUuid();
+
+    if (!userUuid) {
+      router.replace("/login");
       return;
     }
 
@@ -138,21 +219,36 @@ function OutboundPageContent() {
       setSubmitting(true);
 
       await createOutboundOrder({
-        ingredient_id: Number(ingredientId),
-        quantity: requestedQuantity,
+        ingredient_id: ingredient.id,
+        quantity: amount,
         reason,
-        location_id: Number(locationId),
-        user_uuid: getUserUuid(),
+        location_id: location.id,
+        user_uuid: userUuid,
+
+        ...(isWaste && wasteReason
+          ? {
+              waste_reason: wasteReason,
+              unit_cost: cost,
+              currency: location.currency,
+              cost_reference: costReference.trim(),
+            }
+          : {}),
       });
 
       setQuantity("");
-      setMessage("Salida registrada correctamente.");
+      clearWasteFields();
 
-      const refreshed = await getIngredient(
-        Number(ingredientId)
+      setMessage(
+        isWaste
+          ? `Merma registrada correctamente. Pérdida económica: ${formatInventoryMoney(
+              totalWasteCost,
+              location.currency
+            )}.`
+          : "Salida por consumo registrada correctamente."
       );
 
-      setSelectedIngredient(refreshed);
+      setLoading(true);
+      setRefresh((current) => current + 1);
     } catch (err) {
       setError(
         err instanceof Error
@@ -177,25 +273,56 @@ function OutboundPageContent() {
           </h1>
 
           <p className="mt-1 text-zinc-600">
-            Registra consumo o merma de ingredientes.
+            Registra el consumo o desperdicio de
+            ingredientes por establecimiento.
           </p>
         </header>
 
         <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-          {loading ? (
-            <p className="text-zinc-600">
-              Cargando ingredientes...
-            </p>
-          ) : (
-            <form
-              onSubmit={handleSubmit}
-              onChange={() => setMessage("")}
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
+            <fieldset
+              disabled={submitting}
               className="space-y-5"
             >
               <div>
                 <label
+                  htmlFor="location"
+                  className={labelClass}
+                >
+                  Establecimiento
+                </label>
+
+                <select
+                  id="location"
+                  value={locationId}
+                  onChange={(event) => {
+                    clearFeedback();
+                    clearWasteFields();
+                    setQuantity("");
+                    setLoading(true);
+                    setIngredients([]);
+                    setLocationId(event.target.value);
+                  }}
+                  className={fieldClass}
+                >
+                  {INVENTORY_LOCATIONS.map((item) => (
+                    <option
+                      key={item.id}
+                      value={item.id}
+                    >
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
                   htmlFor="ingredient"
-                  className="mb-2 block text-sm font-medium text-zinc-700"
+                  className={labelClass}
                 >
                   Ingrediente
                 </label>
@@ -203,48 +330,58 @@ function OutboundPageContent() {
                 <select
                   id="ingredient"
                   required
+                  disabled={loading}
                   value={ingredientId}
                   onChange={(event) => {
-                    setIngredientId(event.target.value);
+                    clearFeedback();
+                    clearWasteFields();
                     setQuantity("");
-                    setMessage("");
-                    setError("");
+                    setIngredientId(event.target.value);
                   }}
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
+                  className={fieldClass}
                 >
-                  <option
-                    value=""
-                    className="bg-white text-zinc-900"
-                  >
-                    Selecciona un ingrediente
+                  <option value="">
+                    {loading
+                      ? "Cargando ingredientes..."
+                      : "Selecciona un ingrediente"}
                   </option>
 
-                  {ingredients.map((ingredient) => (
+                  {ingredients.map((item) => (
                     <option
-                      key={ingredient.id}
-                      value={ingredient.id}
-                      className="bg-white text-zinc-900"
+                      key={item.id}
+                      value={item.id}
                     >
-                      {ingredient.name} · {ingredient.sku}
+                      {item.name} · {item.sku}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {selectedIngredient && (
+              {!loading && ingredient && (
                 <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-                  <p className="text-sm text-zinc-500">
-                    Stock disponible actual
+                  <p className="text-sm text-zinc-600">
+                    Existencias disponibles en {location?.code}
                   </p>
 
-                  {stockLoading ? (
-                    <p className="mt-1 font-semibold">
-                      Consultando stock...
+                  <p className="mt-1 text-2xl font-bold">
+                    {availableStock} {ingredient.unit}
+                  </p>
+
+                  {availableStock <= 0 && (
+                    <p className="mt-2 text-sm text-red-700">
+                      No hay existencias disponibles
+                      para registrar una salida.
                     </p>
-                  ) : (
-                    <p className="mt-1 text-2xl font-bold text-zinc-900">
-                      {availableStock}{" "}
-                      {selectedIngredient.unit}
+                  )}
+
+                  {validQuantity && !exceedsStock && (
+                    <p className="mt-2 text-sm text-zinc-600">
+                      Existencias estimadas después de
+                      la salida:{" "}
+                      {Number(
+                        (availableStock - amount).toFixed(6)
+                      )}{" "}
+                      {ingredient.unit}
                     </p>
                   )}
                 </div>
@@ -253,37 +390,42 @@ function OutboundPageContent() {
               <div>
                 <label
                   htmlFor="quantity"
-                  className="mb-2 block text-sm font-medium text-zinc-700"
+                  className={labelClass}
                 >
                   Cantidad
+                  {ingredient
+                    ? ` (${ingredient.unit})`
+                    : ""}
                 </label>
 
                 <input
                   id="quantity"
                   type="number"
                   min="0.01"
-                  step="0.01"
+                  step="any"
                   required
+                  disabled={loading || !ingredient}
                   value={quantity}
-                  onChange={(event) =>
-                    setQuantity(event.target.value)
-                  }
-                  className={`w-full rounded-lg border px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500 ${
+                  onChange={(event) => {
+                    clearFeedback();
+                    setQuantity(event.target.value);
+                  }}
+                  className={`${fieldClass} ${
                     exceedsStock
                       ? "border-red-400 bg-red-50"
-                      : "border-zinc-300 bg-white"
+                      : ""
                   }`}
                   placeholder="Ej. 5"
                 />
 
                 {exceedsStock && (
                   <p
-                    className="mt-2 text-sm font-medium text-red-700"
                     role="alert"
+                    className="mt-2 text-sm font-medium text-red-700"
                   >
-                    ⚠️ La cantidad supera el stock disponible (
-                    {availableStock}{" "}
-                    {selectedIngredient?.unit}).
+                    La cantidad supera las existencias
+                    disponibles: {availableStock}{" "}
+                    {ingredient?.unit}.
                   </p>
                 )}
               </div>
@@ -291,103 +433,222 @@ function OutboundPageContent() {
               <div>
                 <label
                   htmlFor="reason"
-                  className="mb-2 block text-sm font-medium text-zinc-700"
+                  className={labelClass}
                 >
-                  Motivo
+                  Tipo de salida
                 </label>
 
                 <select
                   id="reason"
                   value={reason}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    clearFeedback();
+                    clearWasteFields();
+
                     setReason(
                       event.target.value as
                         | "consumption"
                         | "waste"
-                    )
-                  }
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
+                    );
+                  }}
+                  className={fieldClass}
                 >
-                  <option
-                    value="consumption"
-                    className="bg-white text-zinc-900"
-                  >
+                  <option value="consumption">
                     Consumo
                   </option>
 
-                  <option
-                    value="waste"
-                    className="bg-white text-zinc-900"
-                  >
-                    Merma
+                  <option value="waste">
+                    Merma / desperdicio
                   </option>
                 </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="location"
-                  className="mb-2 block text-sm font-medium text-zinc-700"
-                >
-                  Local
-                </label>
+              {isWaste && (
+                <section className="space-y-5 rounded-xl border border-orange-200 bg-orange-50 p-5">
+                  <div>
+                    <h2 className="text-lg font-bold text-zinc-900">
+                      Valoración económica de la merma
+                    </h2>
 
-                <select
-                  id="location"
-                  value={locationId}
-                  onChange={(event) =>
-                    setLocationId(event.target.value)
-                  }
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
-                >
-                  {Array.from(
-                    { length: 14 },
-                    (_, index) => (
-                      <option
-                        key={index + 1}
-                        value={index + 1}
-                        className="bg-white text-zinc-900"
-                      >
-                        Local {index + 1}
+                    <p className="mt-1 text-sm text-zinc-600">
+                      Documenta el motivo y el coste real
+                      del ingrediente perdido.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="waste-reason"
+                      className={labelClass}
+                    >
+                      Motivo del desperdicio
+                    </label>
+
+                    <select
+                      id="waste-reason"
+                      required
+                      value={wasteReason}
+                      onChange={(event) => {
+                        clearFeedback();
+
+                        setWasteReason(
+                          event.target.value as
+                            | WasteReason
+                            | ""
+                        );
+                      }}
+                      className={fieldClass}
+                    >
+                      <option value="">
+                        Selecciona un motivo
                       </option>
-                    )
-                  )}
-                </select>
-              </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-                >
-                  {error}
-                </div>
+                      {WASTE_REASONS.map((item) => (
+                        <option
+                          key={item.value}
+                          value={item.value}
+                        >
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="unit-cost"
+                        className={labelClass}
+                      >
+                        Coste unitario real
+                      </label>
+
+                      <input
+                        id="unit-cost"
+                        type="number"
+                        min="0.000001"
+                        step="any"
+                        required
+                        value={unitCost}
+                        onChange={(event) => {
+                          clearFeedback();
+                          setUnitCost(event.target.value);
+                        }}
+                        className={fieldClass}
+                        placeholder="Introduce el coste"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="currency"
+                        className={labelClass}
+                      >
+                        Moneda
+                      </label>
+
+                      <input
+                        id="currency"
+                        readOnly
+                        value={location?.currency ?? ""}
+                        className={`${fieldClass} bg-zinc-100`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="cost-reference"
+                      className={labelClass}
+                    >
+                      Referencia del coste
+                    </label>
+
+                    <input
+                      id="cost-reference"
+                      type="text"
+                      required
+                      maxLength={255}
+                      value={costReference}
+                      onChange={(event) => {
+                        clearFeedback();
+                        setCostReference(
+                          event.target.value
+                        );
+                      }}
+                      className={fieldClass}
+                      placeholder="Ej. Factura FAC-001"
+                    />
+
+                    <p className="mt-2 text-sm text-zinc-600">
+                      Identifica la factura, orden de compra
+                      o documento que justifica el coste.
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-orange-200 bg-white p-4">
+                    <p className="text-sm font-medium text-orange-800">
+                      Pérdida económica total
+                    </p>
+
+                    <p className="mt-2 text-3xl font-bold text-zinc-900">
+                      {validQuantity &&
+                      validWasteCost &&
+                      location
+                        ? formatInventoryMoney(
+                            totalWasteCost,
+                            location.currency
+                          )
+                        : "Pendiente"}
+                    </p>
+
+                    <p className="mt-2 text-sm text-zinc-600">
+                      Cantidad desperdiciada × coste
+                      unitario real.
+                    </p>
+                  </div>
+                </section>
               )}
 
-              {message && (
-                <div
-                  role="status"
-                  className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
-                >
-                  {message}
+              {!isWaste && (
+                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
+                  Las salidas por consumo reducen las
+                  existencias, pero no se registran como
+                  pérdidas por desperdicio.
                 </div>
               )}
+            </fieldset>
 
-              <button
-                type="submit"
-                disabled={
-                  submitting ||
-                  stockLoading ||
-                  exceedsStock
-                }
-                className="w-full rounded-lg bg-black px-4 py-3 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
               >
-                {submitting
-                  ? "Registrando..."
+                {error}
+              </div>
+            )}
+
+            {message && (
+              <div
+                role="status"
+                className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700"
+              >
+                {message}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="w-full rounded-lg bg-black px-4 py-3 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting
+                ? "Registrando..."
+                : isWaste
+                  ? "Registrar merma"
                   : "Registrar salida"}
-              </button>
-            </form>
-          )}
+            </button>
+          </form>
         </section>
       </div>
     </main>
@@ -399,12 +660,10 @@ export default function OutboundPage() {
     <Suspense
       fallback={
         <main className="min-h-screen bg-zinc-100 p-8 text-zinc-900">
-          <div className="mx-auto max-w-3xl">
-            <section className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-              <p className="text-zinc-600">
-                Cargando formulario...
-              </p>
-            </section>
+          <div className="mx-auto max-w-3xl rounded-xl border border-zinc-200 bg-white p-8 text-center shadow-sm">
+            <p className="text-zinc-600">
+              Cargando formulario...
+            </p>
           </div>
         </main>
       }
