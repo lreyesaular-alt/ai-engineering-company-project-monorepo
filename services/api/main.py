@@ -1,4 +1,5 @@
-﻿from io import BytesIO
+﻿
+from io import BytesIO
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -15,6 +16,7 @@ from services.api.routers.inventory import router as inventory_router
 from services.api.routers.incidents import router as incidents_router
 from services.api.routers.tasks import router as tasks_router
 from services.api.routers.telemetry import router as telemetry_router
+from services.reporting.router import router as reporting_router
 
 
 app = FastAPI(
@@ -271,3 +273,10 @@ app.include_router(incidents_router)
 # ============================================================
 
 app.include_router(telemetry_router)
+
+
+# ============================================================
+# ROUTER DE INFORMES DE NEGOCIO
+# ============================================================
+
+app.include_router(reporting_router)
