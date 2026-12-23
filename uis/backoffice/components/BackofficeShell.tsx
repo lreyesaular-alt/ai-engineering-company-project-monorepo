@@ -42,6 +42,14 @@ const inventoryNavigation = [
   },
 ];
 
+const reportingNavigation = [
+  {
+    label: "Desempeño semanal",
+    href: "/reporting",
+    icon: "📈",
+  },
+];
+
 const accountNavigation = [
   {
     label: "Mi perfil",
@@ -131,6 +139,16 @@ export default function BackofficeShell({
 
             <div className="flex flex-col gap-2">
               {inventoryNavigation.map(renderNavigationItem)}
+            </div>
+          </div>
+
+          <div className="border-t border-zinc-700 pt-5">
+            <p className="mb-3 px-4 text-xs font-semibold uppercase tracking-widest text-zinc-400">
+              Informes
+            </p>
+
+            <div className="flex flex-col gap-2">
+              {reportingNavigation.map(renderNavigationItem)}
             </div>
           </div>
 
