@@ -1,6 +1,10 @@
-﻿import { clearToken, getToken } from "./auth";
+﻿
+import { clearToken, getToken } from "./auth";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 export async function api(
   path: string,
@@ -26,7 +30,7 @@ export async function api(
     });
   } catch {
     throw new Error(
-      "No se pudo conectar con el servidor. Comprueba que la API este ejecutandose."
+      "No se pudo conectar con el servidor. Comprueba que la API esté ejecutándose."
     );
   }
 
@@ -37,7 +41,7 @@ export async function api(
       window.location.assign("/login");
     }
 
-    throw new Error("Sesion no valida. Inicia sesion de nuevo.");
+    throw new Error("Sesión no válida. Inicia sesión de nuevo.");
   }
 
   if (!response.ok) {

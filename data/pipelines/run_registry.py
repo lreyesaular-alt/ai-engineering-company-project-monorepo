@@ -2,27 +2,15 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
 from uuid import UUID
 
-from dotenv import dotenv_values
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
+from data.pipelines.db_config import get_engine as create_db_engine
 
 
 def get_engine():
     """Crea una conexion configurada sin mostrar credenciales."""
-    repo_root = Path(__file__).resolve().parents[2]
-    env_path = repo_root / "services" / "api" / ".env"
-    database_url = dotenv_values(env_path).get("DATABASE_URL")
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL no esta configurada.")
-
-    return create_engine(
-        database_url,
-        echo=False,
-        connect_args={"connect_timeout": 10},
-    )
+    return create_db_engine()
 
 
 def start_pipeline_run(week_start: date) -> str:

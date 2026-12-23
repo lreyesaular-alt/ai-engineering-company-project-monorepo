@@ -1,8 +1,8 @@
+from data.pipelines.db_config import get_engine
 """Pipeline semanal de desempeño de negocio de Brasaland."""
 
 import argparse
 from datetime import date, timedelta
-from pathlib import Path
 
 
 def parse_week_start(value: str) -> date:
@@ -59,18 +59,10 @@ from prefect.cache_policies import INPUTS
 def extract_telemetry(week_start: str) -> list[dict]:
     """Extrae los eventos relevantes de una semana desde PostgreSQL."""
     from datetime import timedelta
-    from dotenv import dotenv_values
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import text
 
     start_date = date.fromisoformat(week_start)
     end_date = start_date + timedelta(days=7)
-
-    repo_root = Path(__file__).resolve().parents[2]
-    env_path = repo_root / "services" / "api" / ".env"
-    database_url = dotenv_values(env_path).get("DATABASE_URL")
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL no esta configurada.")
 
     query = text("""
         SELECT timestamp, event_type, tags
@@ -87,11 +79,7 @@ def extract_telemetry(week_start: str) -> list[dict]:
         ORDER BY timestamp
     """)
 
-    engine = create_engine(
-        database_url,
-        echo=False,
-        connect_args={"connect_timeout": 10},
-    )
+    engine = get_engine()
 
     try:
         with engine.connect() as connection:
@@ -327,19 +315,11 @@ def transform_weekly_kpis(events: list[dict]) -> list[dict]:
 @task(name="load-weekly-report", retries=2, retry_delay_seconds=5)
 def load_weekly_report(rows: list[dict]) -> int:
     """Guarda los KPIs mediante UPSERT idempotente."""
-    from dotenv import dotenv_values
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import text
 
     if not rows:
         print("Sin filas para cargar.")
         return 0
-
-    repo_root = Path(__file__).resolve().parents[2]
-    env_path = repo_root / "services" / "api" / ".env"
-    database_url = dotenv_values(env_path).get("DATABASE_URL")
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL no esta configurada.")
 
     query = text("""
         INSERT INTO reporting.weekly_location_performance (
@@ -376,11 +356,7 @@ def load_weekly_report(rows: list[dict]) -> int:
             computed_at = NOW()
     """)
 
-    engine = create_engine(
-        database_url,
-        echo=False,
-        connect_args={"connect_timeout": 10},
-    )
+    engine = get_engine()
 
     try:
         with engine.begin() as connection:

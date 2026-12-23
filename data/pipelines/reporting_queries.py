@@ -1,23 +1,15 @@
+from data.pipelines.db_config import get_engine
 """Consultas de reporting semanal de Brasaland."""
 
 from datetime import date
-from pathlib import Path
 
-from dotenv import dotenv_values
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 
 
 def get_weekly_location_performance(week_start: date) -> list[dict]:
     """Obtiene los KPIs por ubicacion para una semana."""
     if week_start.weekday() != 0:
         raise ValueError("week_start debe corresponder a un lunes.")
-
-    repo_root = Path(__file__).resolve().parents[2]
-    env_path = repo_root / "services" / "api" / ".env"
-    database_url = dotenv_values(env_path).get("DATABASE_URL")
-
-    if not database_url:
-        raise RuntimeError("DATABASE_URL no esta configurada.")
 
     query = text("""
         SELECT
@@ -36,11 +28,7 @@ def get_weekly_location_performance(week_start: date) -> list[dict]:
         ORDER BY country, location_id
     """)
 
-    engine = create_engine(
-        database_url,
-        echo=False,
-        connect_args={"connect_timeout": 10},
-    )
+    engine = get_engine()
 
     try:
         with engine.connect() as connection:
