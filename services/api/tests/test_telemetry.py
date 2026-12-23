@@ -505,3 +505,120 @@ def test_telemetry_counts_mixed_results(
 
     assert connection.execute.call_count == 3
     assert len(stored_ids) == 2
+
+    # ============================================================
+# INTERNAL INVENTORY EVENT SECURITY
+# ============================================================
+
+
+def forged_inventory_event(event_type):
+    event = valid_event()
+
+    event["event_type"] = event_type
+    event["userId"] = "999"
+
+    event["properties"] = {
+        "location_id": "COL-01",
+        "country": "CO",
+        "product_id": "1",
+        "product_category": "FRUITS",
+        "quantity": 10,
+        "unit": "kg",
+        "currency": "COP",
+        "order_id": "fake-order",
+        "total_cost": 40000,
+    }
+
+    if event_type == "inbound_order_created":
+        event["properties"]["supplier_id"] = "3"
+
+    elif event_type == "stock_waste_registered":
+        event["properties"]["reason"] = "expired"
+
+    return event
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        "inbound_order_created",
+        "stock_waste_registered",
+    ],
+)
+def test_public_receiver_rejects_financial_events(
+    event_type,
+    mock_telemetry_database,
+):
+    from services.api.routers.telemetry import validate_event
+    from services.api.telemetry_models import TelemetryEvent
+
+    begin, connection, stored_ids = mock_telemetry_database
+
+    event = forged_inventory_event(event_type)
+
+    # Confirm that the event satisfies its original contract.
+    validate_event(
+        TelemetryEvent.model_validate(event)
+    )
+
+    response = client.post(
+        "/telemetry/events",
+        json={"events": [event]},
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "received": 1,
+        "stored": 0,
+        "rejected": 1,
+        "duplicates": 0,
+    }
+
+    begin.assert_not_called()
+    connection.execute.assert_not_called()
+
+    assert len(stored_ids) == 0
+
+
+def test_public_receiver_filters_financial_events_in_batch(
+    mock_telemetry_database,
+):
+    begin, connection, stored_ids = mock_telemetry_database
+
+    legitimate_event = valid_event()
+
+    response = client.post(
+        "/telemetry/events",
+        json={
+            "events": [
+                legitimate_event,
+                forged_inventory_event(
+                    "inbound_order_created"
+                ),
+                forged_inventory_event(
+                    "stock_waste_registered"
+                ),
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "received": 3,
+        "stored": 1,
+        "rejected": 2,
+        "duplicates": 0,
+    }
+
+    begin.assert_called_once()
+    connection.execute.assert_called_once()
+
+    assert stored_ids == {
+        legitimate_event["eventId"]
+    }
+
+    row = connection.execute.call_args.args[1]
+
+    assert row["event_type"] == "page_viewed"

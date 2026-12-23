@@ -77,6 +77,7 @@ def extract_telemetry(week_start: str) -> list[dict]:
         FROM public.telemetry_events
         WHERE timestamp >= :start_date
           AND timestamp < :end_date
+          AND service = 'brasaland-api'
           AND event_type IN (
               'inbound_order_created',
               'stock_waste_registered',

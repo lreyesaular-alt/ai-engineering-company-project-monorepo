@@ -1,4 +1,4 @@
-﻿import json
+import json
 import logging
 import time
 from datetime import datetime, timedelta, timezone
@@ -266,6 +266,9 @@ def receive_telemetry(
             event = TelemetryEvent.model_validate(
                 raw_event
             )
+
+            if EVENT_SCHEMAS.get(event.event_type, {}).get('category') == 'business_inventory':
+                raise ValueError('Internal inventory events are not accepted here.')
 
             validate_event(event)
 
