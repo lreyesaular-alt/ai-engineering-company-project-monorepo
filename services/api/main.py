@@ -1,10 +1,5 @@
-﻿
-from io import BytesIO
-
-import pandas as pd
-from fastapi import FastAPI, File, HTTPException, UploadFile
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func
 from sqlmodel import Session, select
 
 from services.api.auth.profiles_routes import router as profiles_router
@@ -14,6 +9,7 @@ from services.api.database import engine
 from services.api.models import Incident
 from services.api.routers.inventory import router as inventory_router
 from services.api.routers.incidents import router as incidents_router
+from services.api.routers.incident_analysis import router as analysis_router
 from services.api.routers.tasks import router as tasks_router
 from services.api.routers.telemetry import router as telemetry_router
 from services.reporting.router import router as reporting_router
@@ -43,54 +39,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-# ============================================================
-# VALIDACIONES DE INCIDENTES
-# ============================================================
-
-VALID_LOCATIONS = {
-    "COL-01",
-    "COL-02",
-    "COL-03",
-    "COL-04",
-    "COL-05",
-    "COL-06",
-    "COL-07",
-    "COL-08",
-    "COL-09",
-    "COL-10",
-    "FLA-01",
-    "FLA-02",
-    "FLA-03",
-    "FLA-04",
-}
-
-
-VALID_CATEGORIES = {
-    "CUSTOMER_COMPLAINT",
-    "EQUIPMENT",
-    "SUPPLY",
-    "FOOD_QUALITY",
-    "STAFF",
-}
-
-
-VALID_STATUSES = {
-    "OPEN",
-    "CLOSED",
-    "DISCARDED",
-}
-
-
-REQUIRED_COLUMNS = {
-    "location_id",
-    "category",
-    "description",
-    "reporter_id",
-    "status",
-    "satisfaction_score",
-}
 
 
 # ============================================================
@@ -173,72 +121,6 @@ def incidents_summary():
 
 
 # ============================================================
-# INCIDENTS ANALYSIS
-# ============================================================
-
-@app.post(
-    "/api/incidents/analyze",
-    status_code=202,
-)
-async def analyze_incidents(file: UploadFile = File(...)):
-    from pathlib import Path
-    from uuid import uuid4
-
-    from services.tasks import analyze_incidents_csv_task
-
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(
-            status_code=400,
-            detail="El archivo debe ser un CSV.",
-        )
-
-    upload_dir = Path("data/async_uploads").resolve()
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
-    file_path = upload_dir / f"{uuid4().hex}.csv"
-
-    max_size = 10 * 1024 * 1024
-    total_size = 0
-
-    try:
-        with file_path.open("wb") as destination:
-            while chunk := await file.read(1024 * 1024):
-                total_size += len(chunk)
-
-                if total_size > max_size:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="El CSV supera el límite de 10 MB.",
-                    )
-
-                destination.write(chunk)
-
-        if total_size == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="El archivo está vacío.",
-            )
-
-        task = analyze_incidents_csv_task.delay(str(file_path))
-
-    except HTTPException:
-        file_path.unlink(missing_ok=True)
-        raise
-
-    except Exception as error:
-        file_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=503,
-            detail="No se pudo enviar el análisis a Celery.",
-        ) from error
-
-    finally:
-        await file.close()
-
-    return {"task_id": task.id}
-
-
-# ============================================================
 # ROUTERS DE AUTENTICACIÓN
 # ============================================================
 
@@ -255,10 +137,11 @@ app.include_router(inventory_router)
 
 
 # ============================================================
-# ROUTER DE TAREAS ASÍNCRONAS
+# ROUTERS DE TAREAS ASÍNCRONAS
 # ============================================================
 
 app.include_router(tasks_router)
+app.include_router(analysis_router)
 
 
 # ============================================================

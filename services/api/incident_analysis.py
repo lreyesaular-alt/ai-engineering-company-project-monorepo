@@ -1,3 +1,4 @@
+
 from io import BytesIO
 
 import pandas as pd
@@ -47,12 +48,15 @@ REQUIRED_COLUMNS = {
 }
 
 
-
 def analyze_csv(contents: bytes):
     if not contents.strip():
-        raise ValueError("El archivo est? vac?o.")
+        raise ValueError("El archivo está vacío.")
 
-    df = pd.read_csv(BytesIO(contents))
+    df = pd.read_csv(
+        BytesIO(contents),
+        dtype="string",
+        keep_default_na=False,
+    )
 
     missing_columns = REQUIRED_COLUMNS - set(df.columns)
 
@@ -61,74 +65,52 @@ def analyze_csv(contents: bytes):
             f"Faltan columnas: {sorted(missing_columns)}"
         )
 
-    location_values = (
-        df["location_id"]
-        .astype("string")
-        .str.strip()
+    for column in REQUIRED_COLUMNS:
+        df[column] = (
+            df[column]
+            .astype("string")
+            .fillna("")
+            .str.strip()
+        )
+
+    invalid_location = ~df["location_id"].isin(
+        VALID_LOCATIONS
     )
 
-    category_values = (
-        df["category"]
-        .astype("string")
-        .str.strip()
-    )
-
-    description_values = (
-        df["description"]
-        .astype("string")
-        .str.strip()
-    )
-
-    reporter_values = (
-        df["reporter_id"]
-        .astype("string")
-        .str.strip()
-    )
-
-    status_values = (
-        df["status"]
-        .astype("string")
-        .str.strip()
-    )
-
-    invalid_location = (
-        location_values.isna()
-        | ~location_values.isin(VALID_LOCATIONS)
-    )
-
-    invalid_category = (
-        category_values.isna()
-        | ~category_values.isin(VALID_CATEGORIES)
+    invalid_category = ~df["category"].isin(
+        VALID_CATEGORIES
     )
 
     invalid_description = (
-        description_values.isna()
-        | (description_values.str.len() < 5)
+        df["description"].str.len() < 5
     )
 
-    invalid_reporter = (
-        reporter_values.isna()
-        | (reporter_values == "")
+    invalid_reporter = df["reporter_id"] == ""
+
+    invalid_status = ~df["status"].isin(
+        VALID_STATUSES
     )
 
-    invalid_status = (
-        status_values.isna()
-        | ~status_values.isin(VALID_STATUSES)
-    )
+    score_values = df["satisfaction_score"]
 
     score = pd.to_numeric(
-        df["satisfaction_score"],
+        score_values,
         errors="coerce",
     )
 
+    score_missing = score_values == ""
+
     missing_closed_score = (
-        (status_values == "CLOSED")
-        & score.isna()
+        (df["status"] == "CLOSED")
+        & score_missing
     )
 
     invalid_score = (
-        score.notna()
-        & ~score.between(1, 5)
+        ~score_missing
+        & (
+            score.isna()
+            | ~score.between(1, 5).fillna(False)
+        )
     )
 
     invalid_any = (
@@ -139,12 +121,12 @@ def analyze_csv(contents: bytes):
         | invalid_status
         | missing_closed_score
         | invalid_score
-    )
+    ).fillna(True)
 
-    valid_df = df[~invalid_any].copy()
+    valid_df = df.loc[~invalid_any].copy()
 
     closed_df = valid_df[
-        status_values[~invalid_any] == "CLOSED"
+        valid_df["status"] == "CLOSED"
     ]
 
     closed_scores = pd.to_numeric(
@@ -153,10 +135,7 @@ def analyze_csv(contents: bytes):
     )
 
     average_satisfaction = (
-        round(
-            float(closed_scores.mean()),
-            2,
-        )
+        round(float(closed_scores.mean()), 2)
         if not closed_scores.empty
         else None
     )
@@ -164,9 +143,7 @@ def analyze_csv(contents: bytes):
     return {
         "total_records": len(df),
         "valid_records": len(valid_df),
-        "invalid_records": int(
-            invalid_any.sum()
-        ),
+        "invalid_records": int(invalid_any.sum()),
         "invalid_breakdown": {
             "invalid_location": int(
                 invalid_location.sum()
@@ -190,16 +167,22 @@ def analyze_csv(contents: bytes):
                 invalid_score.sum()
             ),
         },
-        "by_category": (
-            valid_df["category"]
-            .value_counts()
-            .to_dict()
-        ),
-        "by_status": (
-            valid_df["status"]
-            .value_counts()
-            .to_dict()
-        ),
+        "by_category": {
+            str(key): int(value)
+            for key, value in (
+                valid_df["category"]
+                .value_counts()
+                .items()
+            )
+        },
+        "by_status": {
+            str(key): int(value)
+            for key, value in (
+                valid_df["status"]
+                .value_counts()
+                .items()
+            )
+        },
         "closed_incidents": len(closed_df),
         "average_satisfaction": average_satisfaction,
     }

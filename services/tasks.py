@@ -1,26 +1,28 @@
-
 import logging
 import time
-from pathlib import Path
 
 from services.celery_app import celery_app
 from services.dlq import DLQTask
 from services.api.incident_analysis import analyze_csv
+from services.async_storage import (
+    MAX_FILE_SIZE,
+    validate_upload_path,
+)
 
 logger = logging.getLogger(__name__)
 
 
 # ============================================================
-# LIMPIEZA DE ARCHIVOS CSV TEMPORALES
+# LIMPIEZA SEGURA DE ARCHIVOS CSV TEMPORALES
 # ============================================================
 
 class CSVTask(DLQTask):
     """
-    Limpia el CSV cuando la tarea termina definitivamente.
+    Elimina exclusivamente el CSV autorizado de la tarea.
 
     SUCCESS: elimina el archivo.
     FAILURE: elimina el archivo.
-    RETRY: conserva el archivo para el siguiente intento.
+    RETRY: conserva el archivo.
     """
 
     abstract = True
@@ -35,20 +37,35 @@ class CSVTask(DLQTask):
         einfo,
     ):
         try:
-            if status in ("SUCCESS", "FAILURE") and args:
-                file_path = Path(args[0])
-
-                file_path.unlink(missing_ok=True)
-
-                logger.info(
-                    "task_id=%s state=%s CSV temporal eliminado: %s",
-                    task_id,
-                    status,
-                    file_path,
+            if status in ("SUCCESS", "FAILURE"):
+                raw_path = (
+                    args[0]
+                    if args
+                    else (kwargs or {}).get("file_path")
                 )
 
+                if raw_path:
+                    file_path = validate_upload_path(
+                        raw_path,
+                        task_id,
+                    )
+
+                    file_path.unlink(missing_ok=True)
+
+                    logger.info(
+                        "task_id=%s state=%s CSV temporal eliminado",
+                        task_id,
+                        status,
+                    )
+
+        except ValueError:
+            logger.warning(
+                "task_id=%s limpieza bloqueada por ruta no autorizada",
+                task_id,
+            )
+
         except Exception:
-            logger.exception(
+            logger.error(
                 "No se pudo limpiar el CSV de task_id=%s",
                 task_id,
             )
@@ -90,9 +107,9 @@ def test_async_task(self, seconds: int = 5):
     )
 
     try:
-        if seconds < 0:
+        if not 1 <= seconds <= 30:
             raise ValueError(
-                "Fallo controlado para probar los reintentos"
+                "La duracion debe estar entre 1 y 30 segundos."
             )
 
         time.sleep(seconds)
@@ -112,7 +129,7 @@ def test_async_task(self, seconds: int = 5):
         return result
 
     except Exception:
-        logger.exception(
+        logger.error(
             "task_id=%s attempt=%s state=ERROR duration=%.2fs",
             task_id,
             attempt,
@@ -122,7 +139,7 @@ def test_async_task(self, seconds: int = 5):
 
 
 # ============================================================
-# ANALISIS ASINCRONO DE INCIDENTES CSV
+# ANALISIS ASINCRONO SEGURO DE INCIDENTES CSV
 # ============================================================
 
 @celery_app.task(
@@ -147,9 +164,23 @@ def analyze_incidents_csv_task(self, file_path: str):
     )
 
     try:
-        # Redis recibe únicamente la ruta del archivo.
-        # El procesamiento ocurre en el worker Celery.
-        contents = Path(file_path).read_bytes()
+        safe_path = validate_upload_path(
+            file_path,
+            task_id,
+        )
+
+        if not safe_path.is_file():
+            raise ValueError(
+                "El CSV autorizado no existe o no es un archivo."
+            )
+
+        with safe_path.open("rb") as source:
+            contents = source.read(MAX_FILE_SIZE + 1)
+
+        if len(contents) > MAX_FILE_SIZE:
+            raise ValueError(
+                "El CSV supera el limite de 10 MB."
+            )
 
         result = analyze_csv(contents)
 
@@ -163,7 +194,7 @@ def analyze_incidents_csv_task(self, file_path: str):
         return result
 
     except Exception:
-        logger.exception(
+        logger.error(
             "task_id=%s attempt=%s state=ERROR duration=%.2fs",
             task_id,
             attempt,
