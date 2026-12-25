@@ -1,8 +1,29 @@
-fastapi
-uvicorn[standard]
-python-multipart
-pandas
-sqlmodel
-psycopg[binary]
-celery[redis]
-flower
+
+fastapi==0.150.0
+starlette==1.11.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+
+# Database and data processing
+pandas==3.0.6
+sqlmodel==0.0.48
+SQLAlchemy==2.1.4
+psycopg[binary]==3.3.6
+
+# Authentication and validation
+PyJWT==2.15.1
+passlib==1.7.4
+bcrypt==4.0.1
+tinydb==4.9.0
+pydantic[email]==2.14.4
+
+# Configuration and HTTP
+python-dotenv==1.2.4
+httpx==0.28.1
+
+# Asynchronous tasks
+celery[redis]==5.7.0
+redis==8.1.0
+
+# Data orchestration
+prefect==3.9.3

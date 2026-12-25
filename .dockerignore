@@ -1,0 +1,47 @@
+
+# Git
+.git
+.gitignore
+
+# Python environments and caches
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.coverage
+
+# Frontend dependencies and builds
+**/node_modules
+**/.next
+**/.next-test
+**/dist
+
+# Environment variables and credentials
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Local databases and authentication
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+services/api/auth/auth.json
+services/api/auth/profiles.json
+
+# Temporary uploads and raw data
+data/async_uploads
+data/raw
+results.csv
+
+# Recovery files and backups
+**/*.bak
+**/*.dump
+services/api/main_docker_original.py
+services/api/routers_docker_inspeccion
+
+# Editor and system files
+.vscode
+**/.DS_Store
+**/Thumbs.db

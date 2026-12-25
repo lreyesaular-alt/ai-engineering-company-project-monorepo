@@ -608,27 +608,12 @@ def test_authenticated_users_me():
     assert "password" not in data
 
 
-def test_authenticated_users_list():
-    email, _, headers = create_authenticated_user()
+def test_authenticated_users_list_forbidden():
+    _, _, headers = create_authenticated_user()
 
-    response = client.get(
-        "/users/",
-        headers=headers,
-    )
+    response = client.get("/users/", headers=headers)
 
-    assert response.status_code == 200
-
-    data = response.json()
-
-    assert isinstance(data, list)
-
-    emails = [user["email"] for user in data]
-
-    assert email in emails
-
-    for user in data:
-        assert "hashed_password" not in user
-        assert "password" not in user
+    assert response.status_code == 403
 
 
 def test_authenticated_profile_get_and_update():

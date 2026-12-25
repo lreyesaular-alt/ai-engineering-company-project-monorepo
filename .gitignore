@@ -1,14 +1,42 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
-
-# Local API files
+.pytest_cache/
 .coverage
-services/api/.coverage
-services/api/.env
-services/api/brasaland.db
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases and authentication
+*.db
+*.sqlite
+*.sqlite3
 services/api/auth/auth.json
 services/api/auth/profiles.json
+data/auth/
 
-# Archivos temporales de tareas asincronas
+# Temporary asynchronous uploads
 data/async_uploads/
+
+# Node.js and Next.js
+node_modules/
+.next/
+.next-test/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local recovery files
+*.bak
+*.dump
+services/api/main_docker_original.py
+services/api/routers_docker_inspeccion/
+
+# Operating system files
+.DS_Store
+Thumbs.db

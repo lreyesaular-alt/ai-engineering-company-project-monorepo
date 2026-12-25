@@ -1,6 +1,6 @@
-﻿from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends
 
-from .dependencies import get_current_user
+from .dependencies import get_current_user, require_admin
 from .models import UserPublic
 from .db import get_db
 
@@ -14,7 +14,7 @@ def get_my_user(current_user=Depends(get_current_user)):
 
 
 @router.get("/", response_model=list[UserPublic])
-def get_users(current_user=Depends(get_current_user)):
+def get_users(current_user=Depends(require_admin)):
     db = get_db()
     users = db.all()
     db.close()

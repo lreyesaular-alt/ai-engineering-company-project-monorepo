@@ -1,4 +1,4 @@
-﻿
+
 import { clearToken, getToken } from "./auth";
 
 const API_URL = (
@@ -34,7 +34,7 @@ export async function api(
     );
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && path !== "/auth/login") {
     clearToken();
 
     if (typeof window !== "undefined") {

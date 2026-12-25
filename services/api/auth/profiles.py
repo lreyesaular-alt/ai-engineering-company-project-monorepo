@@ -1,8 +1,8 @@
-from pathlib import Path
-from tinydb import TinyDB, Query
+﻿from tinydb import TinyDB, Query
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-DB_FILE = BASE_DIR / "services" / "api" / "auth" / "profiles.json"
+from .db import AUTH_DATA_DIR
+
+DB_FILE = AUTH_DATA_DIR / "profiles.json"
 
 
 def get_profiles_db():

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import BackofficeShell from "../components/BackofficeShell";
 import TelemetryProvider from "./TelemetryProvider";
@@ -26,11 +27,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <TelemetryProvider />
+        <Suspense fallback={null}>
+          <TelemetryProvider />
+        </Suspense>
 
-        <BackofficeShell>
-          {children}
-        </BackofficeShell>
+        <Suspense
+          fallback={
+            <div className="min-h-screen flex items-center justify-center bg-zinc-100 text-zinc-700">
+              Cargando BrasaLand...
+            </div>
+          }
+        >
+          <BackofficeShell>
+            {children}
+          </BackofficeShell>
+        </Suspense>
       </body>
     </html>
   );

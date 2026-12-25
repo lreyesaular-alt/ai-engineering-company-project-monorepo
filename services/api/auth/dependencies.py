@@ -1,4 +1,4 @@
-﻿from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .security import decode_access_token
@@ -34,3 +34,14 @@ def get_current_user(
         )
 
     return user
+
+
+def require_admin(current_user=Depends(get_current_user)):
+    """Restringe el acceso a administradores."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Se requieren permisos de administrador.",
+        )
+
+    return current_user

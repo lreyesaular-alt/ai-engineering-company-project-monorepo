@@ -4,7 +4,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from services.api.auth.dependencies import get_current_user
+from services.api.auth.dependencies import get_current_user, require_admin
 
 
 logger = logging.getLogger(__name__)
@@ -13,17 +13,6 @@ router = APIRouter(
     prefix="/reporting",
     tags=["reporting"],
 )
-
-
-def require_admin(current_user=Depends(get_current_user)):
-    """Restringe la ejecucion del pipeline a administradores."""
-    if current_user.get("role") != "admin":
-        raise HTTPException(
-            status_code=403,
-            detail="Se requieren permisos de administrador.",
-        )
-
-    return current_user
 
 
 def validate_week_start(week_start: date) -> None:
