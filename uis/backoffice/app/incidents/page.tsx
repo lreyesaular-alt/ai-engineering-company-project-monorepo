@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -160,6 +160,13 @@ export default function IncidentsPage() {
           <p className="mt-1 text-zinc-600">
             Gestiona y consulta los incidentes registrados.
           </p>
+
+          <Link
+            href="/incidents/new"
+            className="mt-4 inline-flex rounded-lg bg-orange-700 px-4 py-2 font-semibold text-white hover:bg-orange-800"
+          >
+            + Nueva incidencia
+          </Link>
         </header>
 
         <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">

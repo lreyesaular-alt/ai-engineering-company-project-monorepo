@@ -615,4 +615,3 @@ ALTER TABLE public.telemetry_events ENABLE ROW LEVEL SECURITY;
 --
 
 \unrestrict tQBKfpIzLgvq1dLGStc1SN4NaLvCzuongzZkf2SZ5OXUhHsrINjmg7ngSeFSrva
-

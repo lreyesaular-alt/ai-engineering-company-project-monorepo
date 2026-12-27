@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -396,6 +396,13 @@ export default function InventoryProductsPage() {
             Consulta existencias, umbrales y precios
             de compra por establecimiento.
           </p>
+          <Link
+            href="/backoffice/inventory/products/new"
+            className="mt-4 inline-flex rounded-lg bg-orange-700 px-4 py-2 font-semibold text-white hover:bg-orange-800"
+          >
+            + Nuevo producto
+          </Link>
+
         </header>
 
         <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
