@@ -366,7 +366,8 @@ The original source file was preserved.
   a single atomic transaction.
 - The public backoffice upload interface for asynchronous
   analysis is not yet implemented.
-- Full application container integration remains pending.
+- The standalone API, worker, PostgreSQL, Redis and backoffice integration has been verified.
+- Flower is not included in the standalone deployment.
 
 These limitations must be reviewed before production
 deployment.
@@ -399,3 +400,24 @@ Updated performance benchmarks are pending.
 
 Local development measurements are not production
 performance guarantees.
+
+## Standalone Docker integration
+
+See the [deployment guide](DEPLOYMENT.md) for configuration,
+startup, persistence and local access.
+
+Verified on 2026-12-27:
+
+- All five standalone services running.
+- Full API test suite: 272 passed, 2 warnings.
+- Authenticated CSV upload returns HTTP 202.
+- Celery processes valid CSV data successfully.
+- Invalid CSV data produces a controlled failure.
+- Failed task responses do not expose internal results.
+- Temporary files are removed after success and failure.
+- Task ownership records persist in PostgreSQL.
+- Successful tasks produce no DLQ record.
+- Failed tasks produce exactly one DLQ record.
+
+The standalone deployment operates independently of Supabase.
+These checks do not constitute production certification.

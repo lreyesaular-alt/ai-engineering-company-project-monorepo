@@ -310,3 +310,7 @@ _This template is maintained by 4Geeks Academy for the AI Engineering track. For
 ## Async Tasks
 
 See [Celery, Redis and Flower documentation](docs/ASYNC_TASKS.md) for setup, monitoring, retries and DLQ.
+
+## Standalone deployment
+
+[Deployment guide (Spanish)](docs/DEPLOYMENT.md)
