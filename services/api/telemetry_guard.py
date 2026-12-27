@@ -6,6 +6,8 @@ from starlette.responses import JSONResponse
 
 
 class TelemetryGuard:
+    PATH = "/telemetry/events"
+    LABEL = "Telemetry"
     MAX_BODY = 64 * 1024
     MAX_REQUESTS = 60
     WINDOW = 60
@@ -43,7 +45,7 @@ class TelemetryGuard:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
-            or scope["path"].rstrip("/") != "/telemetry/events"
+            or scope["path"].rstrip("/") != self.PATH
         ):
             await self.app(scope, receive, send)
             return
@@ -53,7 +55,7 @@ class TelemetryGuard:
 
         if not self.allow_request(ip):
             response = JSONResponse(
-                {"detail": "Telemetry rate limit exceeded"},
+                {"detail": f"{self.LABEL} rate limit exceeded"},
                 status_code=429,
                 headers={"Retry-After": "60"},
             )
@@ -72,7 +74,7 @@ class TelemetryGuard:
 
             if len(body) + len(chunk) > self.MAX_BODY:
                 response = JSONResponse(
-                    {"detail": "Telemetry payload too large"},
+                    {"detail": f"{self.LABEL} payload too large"},
                     status_code=413,
                 )
                 await response(scope, receive, send)

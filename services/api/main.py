@@ -1,3 +1,7 @@
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from starlette.responses import JSONResponse
+from services.api.auth.guard import AuthGuard, RegistrationGuard
 from fastapi import Depends
 from services.api.auth.dependencies import get_current_user
 
@@ -33,6 +37,8 @@ app = FastAPI(
 # ============================================================
 
 app.add_middleware(TelemetryGuard)
+app.add_middleware(AuthGuard)
+app.add_middleware(RegistrationGuard)
 
 app.add_middleware(
     CORSMiddleware,
@@ -179,3 +185,13 @@ app.include_router(telemetry_router)
 # ============================================================
 
 app.include_router(reporting_router)
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_handler(request, exc):
+    if request.url.path.rstrip("/") in {"/auth/login", "/auth/register"}:
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Email or password format is invalid"},
+        )
+
+    return await request_validation_exception_handler(request, exc)
