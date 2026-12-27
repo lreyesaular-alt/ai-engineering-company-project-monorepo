@@ -19,9 +19,9 @@ COPY services/ /app/services/
 COPY data/pipelines/ /app/data/pipelines/
 COPY docs/telemetry/event-schemas.json /app/docs/telemetry/event-schemas.json
 
-RUN mkdir -p /app/data/async_uploads /app/data/auth \
-    && chown -R brasaland:brasaland /app/data/async_uploads /app/data/auth \
-    && chmod 700 /app/data/async_uploads /app/data/auth
+RUN mkdir -p /app/data/async_uploads /app/data/auth /app/data/beat \
+    && chown -R brasaland:brasaland /app/data/async_uploads /app/data/auth /app/data/beat \
+    && chmod 700 /app/data/async_uploads /app/data/auth /app/data/beat
 
 USER brasaland
 

@@ -313,13 +313,16 @@ def transform_weekly_kpis(events: list[dict]) -> list[dict]:
 
 
 @task(name="load-weekly-report", retries=2, retry_delay_seconds=5)
-def load_weekly_report(rows: list[dict]) -> int:
+def load_weekly_report(rows: list[dict], week_start: str) -> int:
     """Guarda los KPIs mediante UPSERT idempotente."""
     from sqlalchemy import text
 
-    if not rows:
-        print("Sin filas para cargar.")
-        return 0
+    week = parse_week_start(week_start)
+
+    if any(str(row["week_start"]) != week.isoformat() for row in rows):
+        raise ValueError("La carga contiene filas de otra semana.")
+
+    incoming_locations = {row["location_id"] for row in rows}
 
     query = text("""
         INSERT INTO reporting.weekly_location_performance (
@@ -360,7 +363,22 @@ def load_weekly_report(rows: list[dict]) -> int:
 
     try:
         with engine.begin() as connection:
-            connection.execute(query, rows)
+            existing_locations = set(connection.execute(
+                text('''
+                    SELECT location_id
+                    FROM reporting.weekly_location_performance
+                    WHERE week_start = :week_start
+                '''),
+                {"week_start": week},
+            ).scalars().all())
+
+            if existing_locations - incoming_locations:
+                raise ValueError(
+                    "Cobertura insuficiente: se conserva el informe anterior."
+                )
+
+            if rows:
+                connection.execute(query, rows)
 
         print(f"Filas guardadas o actualizadas: {len(rows)}")
         return len(rows)
@@ -408,9 +426,9 @@ def transformation_flow(events: list[dict]) -> list[dict]:
 
 
 @flow(name="brasaland-loading")
-def loading_flow(rows: list[dict]) -> int:
+def loading_flow(rows: list[dict], week_start: str) -> int:
     """Carga los KPIs semanales de forma idempotente."""
-    return load_weekly_report(rows)
+    return load_weekly_report(rows, week_start)
 
 
 @flow(name="brasaland-optional-summary")
@@ -419,8 +437,44 @@ def optional_summary_flow(week_start: str, row_count: int) -> None:
     optional_run_summary(week_start, row_count)
 
 
+class PipelineAlreadyRunning(RuntimeError):
+    """Ya existe una ejecucion activa para esta semana."""
+
+
 @flow(name="brasaland-weekly-performance")
 def weekly_performance_flow(week_start: str) -> int:
+    """Ejecuta el pipeline bajo un bloqueo PostgreSQL por semana."""
+    from sqlalchemy import text
+
+    week = parse_week_start(week_start)
+    engine = get_engine()
+
+    try:
+        with engine.connect() as connection:
+            acquired = connection.execute(
+                text("SELECT pg_try_advisory_lock(:namespace, :week)"),
+                {"namespace": 42001, "week": week.toordinal()},
+            ).scalar_one()
+            connection.commit()
+
+            if not acquired:
+                raise PipelineAlreadyRunning(
+                    "Ya existe una ejecucion activa para esta semana."
+                )
+
+            try:
+                return _execute_weekly_performance(week_start)
+            finally:
+                connection.execute(
+                    text("SELECT pg_advisory_unlock(:namespace, :week)"),
+                    {"namespace": 42001, "week": week.toordinal()},
+                )
+                connection.commit()
+    finally:
+        engine.dispose()
+
+
+def _execute_weekly_performance(week_start: str) -> int:
     """Ejecuta el ETL y registra su resultado en PostgreSQL."""
     from prefect import get_run_logger
     try:
@@ -448,13 +502,13 @@ def weekly_performance_flow(week_start: str) -> int:
     try:
         events = extraction_flow(week_start)
         rows = transformation_flow(events)
-        row_count = loading_flow(rows)
+        row_count = loading_flow(rows, week_start)
     except Exception as exc:
         try:
             finish_pipeline_run(
                 run_id,
                 status="failed",
-                error_message=f"{type(exc).__name__}: {exc}"[:1000],
+                error_message=f"Fallo del pipeline: {type(exc).__name__}",
             )
         except Exception:
             logger.exception(

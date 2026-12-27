@@ -1,10 +1,16 @@
 
 from datetime import date
+from uuid import uuid4
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from services.api.auth.dependencies import get_current_user, require_admin
+from sqlmodel import Session
+from services.api.database import get_db
+from services.api.async_task_registry import register_task
+from services.tasks import weekly_performance_task
+
 
 
 logger = logging.getLogger(__name__)
@@ -83,28 +89,43 @@ def latest_pipeline_run(
     return result
 
 
-@router.post("/pipeline-runs")
+@router.post("/pipeline-runs", status_code=202)
 def trigger_pipeline_run(
     week_start: date,
     current_user=Depends(require_admin),
+    db: Session = Depends(get_db),
 ):
     validate_week_start(week_start)
-
-    from data.pipelines.orchestration import (
-        trigger_weekly_location_performance_flow,
-    )
+    task_id = uuid4()
 
     try:
-        return trigger_weekly_location_performance_flow(week_start)
-    except Exception:
-        logger.error(
-            "Fallo del pipeline semanal para %s.",
-            week_start.isoformat(),
+        register_task(
+            db=db,
+            task_id=task_id,
+            owner_id=str(current_user["id"]),
+            task_name="brasaland.weekly_performance",
         )
+    except Exception:
+        db.rollback()
         raise HTTPException(
-            status_code=500,
-            detail=(
-                "El pipeline ha fallado. "
-                "Consulte el historial de ejecuciones."
-            ),
+            status_code=503,
+            detail="No se pudo registrar la tarea del pipeline.",
         ) from None
+
+    try:
+        weekly_performance_task.apply_async(
+            args=[week_start.isoformat()],
+            task_id=str(task_id),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo confirmar el envio del pipeline.",
+        ) from None
+
+    return {
+        "task_id": str(task_id),
+        "pipeline_name": "brasaland-weekly-performance",
+        "week_start": week_start.isoformat(),
+        "status": "pending",
+    }

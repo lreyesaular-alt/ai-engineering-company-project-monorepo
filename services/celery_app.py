@@ -2,6 +2,7 @@
 import os
 
 from celery import Celery
+from celery.schedules import crontab
 
 
 REDIS_URL = os.getenv(
@@ -38,4 +39,23 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
 )
 
-celery_app.conf.imports = ("services.tasks",)
+if os.getenv("ENABLE_WEEKLY_SCHEDULE") != "1":
+    celery_app.conf.imports = ("services.tasks",)
+
+
+if os.getenv("ENABLE_WEEKLY_SCHEDULE") == "1":
+    celery_app.conf.update(
+        timezone="UTC",
+        enable_utc=True,
+        beat_schedule={
+            "weekly-performance-monday": {
+                "task": "brasaland.weekly_performance",
+                "schedule": crontab(
+                    minute=0,
+                    hour=6,
+                    day_of_week="monday",
+                ),
+                "options": {"expires": 3600},
+            },
+        },
+    )

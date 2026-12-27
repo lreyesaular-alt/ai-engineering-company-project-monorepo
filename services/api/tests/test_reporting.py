@@ -11,7 +11,11 @@ from fastapi.testclient import TestClient
 from services.api.auth.dependencies import get_current_user
 from services.reporting.router import router
 
-from data.pipelines import orchestration
+from uuid import UUID
+from importlib import import_module
+from services.api.database import get_db
+
+reporting_module = import_module("services.reporting.router")
 from data.pipelines import reporting_queries
 from data.pipelines import run_registry
 
@@ -47,13 +51,16 @@ def reporting_client(monkeypatch):
         }
     )
 
-    pipeline_mock = Mock(
-        return_value={
-            "pipeline_name": "brasaland-weekly-performance",
-            "week_start": "2026-11-16",
-            "status": "completed",
-            "rows_processed": 2,
-        }
+    pipeline_mock = Mock()
+    register_mock = Mock()
+    db_mock = Mock()
+
+    app.dependency_overrides[get_db] = lambda: db_mock
+
+    monkeypatch.setattr(
+        reporting_module,
+        "register_task",
+        register_mock,
     )
 
     monkeypatch.setattr(
@@ -69,8 +76,8 @@ def reporting_client(monkeypatch):
     )
 
     monkeypatch.setattr(
-        orchestration,
-        "trigger_weekly_location_performance_flow",
+        reporting_module.weekly_performance_task,
+        "apply_async",
         pipeline_mock,
     )
 
@@ -82,6 +89,8 @@ def reporting_client(monkeypatch):
             "queries": queries_mock,
             "registry": registry_mock,
             "pipeline": pipeline_mock,
+            "register": register_mock,
+            "db": db_mock,
         }
 
     app.dependency_overrides.clear()
@@ -123,6 +132,7 @@ def test_reporting_requires_authentication(
     reporting_client["queries"].assert_not_called()
     reporting_client["registry"].assert_not_called()
     reporting_client["pipeline"].assert_not_called()
+    reporting_client["register"].assert_not_called()
 
 
 def test_weekly_report_returns_empty_locations(reporting_client):
@@ -314,6 +324,7 @@ def test_normal_user_cannot_trigger_pipeline(reporting_client):
     }
 
     reporting_client["pipeline"].assert_not_called()
+    reporting_client["register"].assert_not_called()
 
 
 def test_user_without_role_cannot_trigger_pipeline(
@@ -329,6 +340,7 @@ def test_user_without_role_cannot_trigger_pipeline(
     assert response.status_code == 403
 
     reporting_client["pipeline"].assert_not_called()
+    reporting_client["register"].assert_not_called()
 
 
 def test_admin_can_trigger_pipeline(reporting_client):
@@ -339,17 +351,28 @@ def test_admin_can_trigger_pipeline(reporting_client):
         params={"week_start": "2026-11-16"},
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 202
 
-    assert response.json() == {
+    data = response.json()
+    task_id = UUID(data["task_id"])
+
+    assert data == {
+        "task_id": str(task_id),
         "pipeline_name": "brasaland-weekly-performance",
         "week_start": "2026-11-16",
-        "status": "completed",
-        "rows_processed": 2,
+        "status": "pending",
     }
 
+    reporting_client["register"].assert_called_once_with(
+        db=reporting_client["db"],
+        task_id=task_id,
+        owner_id="999",
+        task_name="brasaland.weekly_performance",
+    )
+
     reporting_client["pipeline"].assert_called_once_with(
-        date(2026, 11, 16)
+        args=["2026-11-16"],
+        task_id=str(task_id),
     )
 
 
@@ -366,6 +389,7 @@ def test_admin_cannot_trigger_pipeline_with_invalid_week(
     assert response.status_code == 422
 
     reporting_client["pipeline"].assert_not_called()
+    reporting_client["register"].assert_not_called()
 
 
 def test_admin_pipeline_requires_week_start(reporting_client):
@@ -392,13 +416,28 @@ def test_pipeline_failure_returns_safe_error(reporting_client):
         params={"week_start": "2026-11-16"},
     )
 
-    assert response.status_code == 500
-
+    assert response.status_code == 503
     assert response.json() == {
-        "detail": (
-            "El pipeline ha fallado. "
-            "Consulte el historial de ejecuciones."
-        )
+        "detail": "No se pudo confirmar el envio del pipeline."
     }
-
     assert "Sensitive internal pipeline details" not in response.text
+
+
+def test_pipeline_registry_failure_prevents_publication(reporting_client):
+    reporting_client["user"]["role"] = "admin"
+    reporting_client["register"].side_effect = RuntimeError(
+        "Sensitive internal database details"
+    )
+
+    response = reporting_client["client"].post(
+        "/reporting/pipeline-runs",
+        params={"week_start": "2026-11-16"},
+    )
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "No se pudo registrar la tarea del pipeline."
+    }
+    assert "Sensitive internal database details" not in response.text
+    reporting_client["db"].rollback.assert_called_once_with()
+    reporting_client["pipeline"].assert_not_called()

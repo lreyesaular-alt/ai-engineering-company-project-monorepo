@@ -201,3 +201,27 @@ def analyze_incidents_csv_task(self, file_path: str):
             time.monotonic() - start,
         )
         raise
+
+# ============================================================
+# PIPELINE SEMANAL ASINCRONO
+# ============================================================
+
+@celery_app.task(
+    base=DLQTask,
+    name="brasaland.weekly_performance",
+    soft_time_limit=840,
+    time_limit=900,
+)
+def weekly_performance_task(week_start: str | None = None):
+    from datetime import date, datetime, timedelta, timezone
+    from data.pipelines.orchestration import (
+        trigger_weekly_location_performance_flow,
+    )
+
+    if week_start is None:
+        today = datetime.now(timezone.utc).date()
+        week = today - timedelta(days=today.weekday() + 7)
+    else:
+        week = date.fromisoformat(week_start)
+
+    return trigger_weekly_location_performance_flow(week)

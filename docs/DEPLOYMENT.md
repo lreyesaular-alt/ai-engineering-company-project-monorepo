@@ -72,7 +72,7 @@ No ejecutar down -v si se desea conservar los datos.
 
 ## Estado de validacion
 
-- 272 pruebas automatizadas superadas.
+- 291 pruebas automatizadas superadas.
 - 5 pruebas de PostgreSQL real incluidas.
 - Registro, login, perfiles e inventario verificados.
 - Incidencias e informes semanales verificados.
@@ -86,3 +86,23 @@ La autenticacion utiliza TinyDB.
 Los limites de peticiones son por proceso.
 Se requieren copias de seguridad, HTTPS y controles adicionales para produccion.
 El website publico no forma parte del despliegue actual.
+
+
+## Programacion semanal
+
+El entorno standalone incluye seis servicios: PostgreSQL, Redis,
+FastAPI, Celery worker, Celery Beat y backoffice.
+
+Beat programa el ETL cada lunes a las 06:00 UTC y conserva su estado
+en el volumen beat_data. No requiere credenciales PostgreSQL.
+
+Mantener una sola instancia del programador. No eliminar los volumenes
+persistentes. La programacion esta habilitada en standalone, no en
+los entornos historicos.
+
+Consultar su estado:
+
+    docker compose --env-file .env.standalone -p brasaland-standalone -f docker-compose.standalone.yml logs --tail 30 beat
+
+El arranque y el horario se han verificado; queda pendiente confirmar
+la primera ejecucion automatica real.

@@ -583,7 +583,7 @@ quedan como mejoras futuras.
 
 - db_config.py: configuracion centralizada de PostgreSQL.
 - pipeline.py: flujo semanal ETL mediante Prefect.
-- orchestration.py: activacion manual desde la API.
+- orchestration.py: ejecucion del flujo desde Celery o Python.
 - reporting_queries.py: consulta de indicadores publicados.
 - run_registry.py: registro persistente de ejecuciones.
 
@@ -610,11 +610,34 @@ Sustituir la fecha por el lunes de la semana deseada.
 - POST /reporting/pipeline-runs: exclusivamente administradores.
 
 La consulta semanal requiere week_start.
-La activacion manual es sincrona y devuelve el resultado del flujo.
+La activacion manual devuelve HTTP 202 con task_id, pipeline_name,
+week_start y status pending. El propietario puede consultar el resultado
+mediante GET /tasks/{task_id}.
+
+### Automatizacion y concurrencia
+
+- Celery Beat ejecuta el pipeline cada lunes a las 06:00 UTC.
+- Procesa la ultima semana completa en UTC.
+- El programador standalone conserva su estado en beat_data.
+- Debe mantenerse una sola instancia de Beat.
+- Las publicaciones programadas caducan despues de una hora.
+- PostgreSQL protege cada semana mediante un advisory lock de sesion.
+- Se requiere una conexion directa o un pooler en modo sesion.
+- Las ejecuciones abandonadas se marcan como fallidas al reprocesar
+  la misma semana bajo el bloqueo.
+- Los recalculos que pierden locales previamente publicados se rechazan
+  para conservar los resultados anteriores.
+- El registro de fallos no almacena mensajes internos de excepciones.
 
 ### Validacion realizada
 
-- 21 pruebas aisladas de reporting superadas.
+- 22 pruebas aisladas de reporting superadas.
+- 18 pruebas unitarias del ETL y su configuracion superadas.
+- Regresion conjunta: 291 pruebas aprobadas, 2 advertencias.
+- Ejecucion asincrona real mediante Celery, Redis, Prefect y PostgreSQL.
+- Bloqueo concurrente y recuperacion de ejecuciones abandonadas verificados.
+- Conservacion del informe anterior ante recalculos incompletos verificada.
+- Arranque, persistencia y horario de Beat verificados mediante simulacion.
 - Ejecuciones reales de Prefect sobre PostgreSQL.
 - Reejecucion idempotente verificada.
 - Indicadores visualizados en el backoffice.
@@ -623,12 +646,17 @@ La activacion manual es sincrona y devuelve el resultado del flujo.
 
 ### Limitaciones y trabajo pendiente
 
-- Programacion automatica semanal.
-- Bloqueo de ejecuciones concurrentes por semana.
-- Reconciliacion de filas obsoletas durante recalculos.
-- Validacion de cobertura de los 14 locales.
-- Pruebas automatizadas de integracion completa del ETL.
-- Activacion asincrona del pipeline desde reporting.
+- Confirmar el primer disparo automatico real de Celery Beat.
+- Validar la cobertura efectiva de los 14 locales y sus eventos.
+- La proteccion actual detecta locales desaparecidos, pero no garantiza
+  la integridad de todos los eventos de cada local.
+- No se eliminan automaticamente filas obsoletas sin cobertura confirmada.
+- La integracion completa del ETL se ha comprobado manualmente en Docker;
+  su automatizacion integral en CI queda pendiente.
+- El endpoint administrativo tiene pruebas aisladas; falta verificar
+  su recorrido HTTP completo con una cuenta administradora real.
+- Los resultados de Celery caducan a las 24 horas.
+- No existe garantia de ejecucion exactamente una vez.
 
 Los eventos historicos sin importes no deben valorarse
 inventando costos. Las alertas de umbral no equivalen

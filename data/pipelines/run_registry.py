@@ -14,11 +14,24 @@ def get_engine():
 
 
 def start_pipeline_run(week_start: date) -> str:
-    """Registra el inicio y devuelve el identificador de ejecucion."""
+    """Registra el inicio bajo el bloqueo semanal adquirido por el flujo."""
     engine = get_engine()
 
     try:
         with engine.begin() as connection:
+            connection.execute(
+                text('''
+                    UPDATE reporting.pipeline_runs
+                    SET status = 'failed',
+                        finished_at = NOW(),
+                        error_message = 'Ejecucion anterior interrumpida.'
+                    WHERE pipeline_name = 'brasaland-weekly-performance'
+                      AND week_start = :week_start
+                      AND status = 'running'
+                '''),
+                {"week_start": week_start},
+            )
+
             run_id = connection.execute(
                 text("""
                     INSERT INTO reporting.pipeline_runs (

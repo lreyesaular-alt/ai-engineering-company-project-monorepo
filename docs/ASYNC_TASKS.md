@@ -408,8 +408,8 @@ startup, persistence and local access.
 
 Verified on 2026-12-27:
 
-- All five standalone services running.
-- Full API test suite: 272 passed, 2 warnings.
+- All six standalone services running.
+- Combined API and pipeline test suite: 291 passed, 2 warnings.
 - Authenticated CSV upload returns HTTP 202.
 - Celery processes valid CSV data successfully.
 - Invalid CSV data produces a controlled failure.
@@ -421,3 +421,24 @@ Verified on 2026-12-27:
 
 The standalone deployment operates independently of Supabase.
 These checks do not constitute production certification.
+
+
+## Weekly reporting tasks
+
+The administrator-only POST /reporting/pipeline-runs endpoint accepts
+a Monday week_start and returns HTTP 202 with a task identifier.
+The task owner can poll GET /tasks/{task_id}.
+
+The brasaland.weekly_performance task runs Prefect through Celery,
+with a 14-minute soft limit and a 15-minute hard limit.
+
+Standalone Celery Beat schedules the previous completed UTC week
+every Monday at 06:00 UTC. Its persistent scheduler does not require
+database credentials. Run only one Beat instance.
+
+Concurrent runs for the same week are protected by a PostgreSQL
+session advisory lock. Interrupted runs are reconciled on the next
+execution of that week.
+
+Real worker execution and scheduler configuration have been verified.
+The first real scheduled dispatch remains to be confirmed.

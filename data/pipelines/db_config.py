@@ -33,5 +33,6 @@ def get_engine():
     return create_engine(
         get_database_url(),
         echo=False,
+        hide_parameters=True,
         connect_args={"connect_timeout": 10},
     )

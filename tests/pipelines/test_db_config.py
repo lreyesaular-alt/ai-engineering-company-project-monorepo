@@ -93,6 +93,7 @@ def test_engine_configuration(monkeypatch):
     engine_mock.assert_called_once_with(
         TEST_URL,
         echo=False,
+        hide_parameters=True,
         connect_args={"connect_timeout": 10},
     )
 

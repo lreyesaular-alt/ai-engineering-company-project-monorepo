@@ -85,3 +85,80 @@ def test_calculate_weekly_ratios_with_zero_purchases():
     result = calculate_weekly_ratios.fn(rows)
 
     assert result[0]["waste_ratio"] == Decimal("0")
+
+
+def test_load_preserves_previous_report(monkeypatch):
+    from unittest.mock import MagicMock
+    from data.pipelines import pipeline
+
+    engine = MagicMock()
+    connection = engine.begin.return_value.__enter__.return_value
+    connection.execute.return_value.scalars.return_value.all.return_value = [
+        "COL-01"
+    ]
+
+    monkeypatch.setattr(pipeline, "get_engine", lambda: engine)
+
+    with pytest.raises(ValueError, match="Cobertura insuficiente"):
+        pipeline.load_weekly_report.fn([], "2026-11-16")
+
+    assert connection.execute.call_count == 1
+    engine.dispose.assert_called_once()
+
+
+def test_load_rejects_rows_from_another_week(monkeypatch):
+    from unittest.mock import Mock
+    from data.pipelines import pipeline
+
+    engine_factory = Mock()
+    monkeypatch.setattr(pipeline, "get_engine", engine_factory)
+
+    with pytest.raises(ValueError, match="otra semana"):
+        pipeline.load_weekly_report.fn(
+            [{"week_start": "2026-11-23", "location_id": "COL-01"}],
+            "2026-11-16",
+        )
+
+    engine_factory.assert_not_called()
+
+
+def test_pipeline_rejects_concurrent_execution(monkeypatch):
+    from unittest.mock import MagicMock, Mock
+    from data.pipelines import pipeline
+
+    engine = MagicMock()
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.execute.return_value.scalar_one.return_value = False
+
+    execute = Mock()
+    monkeypatch.setattr(pipeline, "get_engine", lambda: engine)
+    monkeypatch.setattr(pipeline, "_execute_weekly_performance", execute)
+
+    with pytest.raises(pipeline.PipelineAlreadyRunning):
+        pipeline.weekly_performance_flow.fn("2026-11-16")
+
+    execute.assert_not_called()
+    engine.dispose.assert_called_once()
+
+
+def test_pipeline_releases_lock_after_failure(monkeypatch):
+    from unittest.mock import MagicMock, Mock
+    from data.pipelines import pipeline
+
+    engine = MagicMock()
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.execute.return_value.scalar_one.return_value = True
+
+    monkeypatch.setattr(pipeline, "get_engine", lambda: engine)
+    monkeypatch.setattr(
+        pipeline,
+        "_execute_weekly_performance",
+        Mock(side_effect=RuntimeError("test failure")),
+    )
+
+    with pytest.raises(RuntimeError, match="test failure"):
+        pipeline.weekly_performance_flow.fn("2026-11-16")
+
+    assert connection.execute.call_count == 2
+    assert "pg_advisory_unlock" in str(connection.execute.call_args.args[0])
+    engine.dispose.assert_called_once()
