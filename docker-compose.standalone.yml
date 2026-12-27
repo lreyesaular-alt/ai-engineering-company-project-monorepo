@@ -127,6 +127,23 @@ services:
       api:
         condition: service_healthy
 
+
+  website:
+    image: brasaland-website:standalone
+    build:
+      context: .
+      dockerfile: uis/website/Dockerfile
+    ports:
+      - "127.0.0.1:${WEBSITE_PORT:-3006}:8080"
+    networks:
+      - frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
 networks:
   backend:
     internal: true
