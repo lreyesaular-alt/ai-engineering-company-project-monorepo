@@ -1,4 +1,4 @@
-﻿import os
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -48,4 +48,5 @@ def decode_access_token(token: str) -> dict:
         token,
         SECRET_KEY,
         algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"]},
     )

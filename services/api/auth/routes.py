@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from .dependencies import get_current_user
 from .models import UserCreate, UserPublic
@@ -23,6 +23,12 @@ def register(user: UserCreate):
         email=user.email,
         password=user.password,
     )
+
+    if created is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El usuario ya existe",
+        )
 
     return created
 

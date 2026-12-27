@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -131,7 +132,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
+      <main className="flex min-h-screen items-center justify-center bg-zinc-100 p-6 text-zinc-900">
         <p>Cargando perfil...</p>
       </main>
     );
@@ -139,14 +140,14 @@ export default function ProfilePage() {
 
   if (error && !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-xl border bg-white p-6 shadow">
+      <main className="flex min-h-screen items-center justify-center bg-zinc-100 p-6">
+        <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
           <p className="text-sm text-red-600">{error}</p>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-4 rounded bg-black px-4 py-2 text-white"
+            className="mt-4 rounded-lg bg-black px-4 py-2 text-white hover:bg-zinc-800"
           >
             Volver al login
           </button>
@@ -156,33 +157,29 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-100 p-8">
-      <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-zinc-500">BRASALAND</p>
+    <main className="min-h-screen bg-zinc-100 p-8 text-zinc-900">
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-8">
+          <p className="text-sm font-medium text-zinc-500">
+            BRASALAND
+          </p>
 
-            <h1 className="text-3xl font-bold text-zinc-900">
-              Mi perfil
-            </h1>
+          <h1 className="text-3xl font-bold text-zinc-900">
+            Mi perfil
+          </h1>
 
-            {user?.email && (
-              <p className="mt-1 text-sm text-zinc-600">
-                {user.email}
-              </p>
-            )}
-          </div>
+          <p className="mt-1 text-zinc-600">
+            Consulta y actualiza tus datos personales.
+          </p>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50"
-          >
-            Cerrar sesión
-          </button>
-        </div>
+          {user?.email && (
+            <p className="mt-2 text-sm text-zinc-500">
+              {user.email}
+            </p>
+          )}
+        </header>
 
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
+        <div className="max-w-2xl rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
           <form onSubmit={handleSave} className="space-y-5">
             <div>
               <label
@@ -197,7 +194,7 @@ export default function ProfilePage() {
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 
@@ -214,7 +211,7 @@ export default function ProfilePage() {
                 type="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 
@@ -231,7 +228,7 @@ export default function ProfilePage() {
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500"
+                className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-zinc-500"
               />
             </div>
 

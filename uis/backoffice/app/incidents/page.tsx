@@ -1,4 +1,5 @@
-﻿"use client";
+
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -145,26 +146,28 @@ export default function IncidentsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-50 p-6">
+    <main className="min-h-screen bg-zinc-100 p-8 text-zinc-900">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-zinc-900">
-              Incidentes
-            </h1>
+        <header className="mb-8">
+          <p className="text-sm font-medium text-zinc-500">
+            BRASALAND
+          </p>
 
-            <p className="mt-2 text-zinc-600">
-              Gestiona y consulta los incidentes registrados.
-            </p>
-          </div>
+          <h1 className="text-3xl font-bold text-zinc-900">
+            Incidentes
+          </h1>
+
+          <p className="mt-1 text-zinc-600">
+            Gestiona y consulta los incidentes registrados.
+          </p>
 
           <Link
-            href="/"
-            className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+            href="/incidents/new"
+            className="mt-4 inline-flex rounded-lg bg-orange-700 px-4 py-2 font-semibold text-white hover:bg-orange-800"
           >
-            Volver al inicio
+            + Nueva incidencia
           </Link>
-        </div>
+        </header>
 
         <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 md:flex-row md:items-end">
@@ -182,10 +185,15 @@ export default function IncidentsPage() {
                 onChange={(event) =>
                   setCategory(event.target.value)
                 }
-                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                style={{ colorScheme: "light" }}
               >
                 {categories.map((item) => (
-                  <option key={item} value={item}>
+                  <option
+                    key={item}
+                    value={item}
+                    className="bg-white text-zinc-900"
+                  >
                     {item === "ALL"
                       ? "Todas"
                       : getCategoryLabel(item)}
@@ -208,10 +216,15 @@ export default function IncidentsPage() {
                 onChange={(event) =>
                   setStatus(event.target.value)
                 }
-                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
+                style={{ colorScheme: "light" }}
               >
                 {statuses.map((item) => (
-                  <option key={item} value={item}>
+                  <option
+                    key={item}
+                    value={item}
+                    className="bg-white text-zinc-900"
+                  >
                     {item === "ALL"
                       ? "Todos"
                       : getStatusLabel(item)}
@@ -261,15 +274,6 @@ export default function IncidentsPage() {
             >
               Reintentar
             </button>
-
-            <div className="mt-3">
-              <Link
-                href="/"
-                className="text-sm font-medium text-red-700 underline"
-              >
-                Volver al inicio
-              </Link>
-            </div>
           </section>
         )}
 
