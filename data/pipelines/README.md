@@ -8,3 +8,5 @@ Each subfolder or file under `data/pipelines/` should represent **one pipeline o
 - **Recommendation**: document pipelines as you add them—their goal, data sources and sinks, dependencies, and how to run them in development, testing, and production.
 
 > _Spanish version: [README.es.md](./README.es.md)._
+
+[BrasaLand ETL - Pipeline design and implementation](PIPELINE_DESIGN.md)
