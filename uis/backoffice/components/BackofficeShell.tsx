@@ -44,6 +44,11 @@ const inventoryNavigation = [
 
 const reportingNavigation = [
   {
+    label: "Telemetría técnica",
+    href: "/reporting/telemetry",
+    icon: "📊",
+  },
+  {
     label: "Desempeño semanal",
     href: "/reporting",
     icon: "📈",
