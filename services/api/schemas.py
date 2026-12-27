@@ -1,3 +1,4 @@
+from pydantic import ConfigDict, Field
 from datetime import datetime
 from typing import Literal
 
@@ -5,11 +6,13 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class IngredientCreate(BaseModel):
-    name: str
-    sku: str
-    unit: str
-    category: str
-    country: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=200)
+    sku: str = Field(min_length=1, max_length=128)
+    unit: str = Field(min_length=1, max_length=32)
+    category: str = Field(min_length=1, max_length=64)
+    country: str = Field(min_length=1, max_length=64)
 
 
 class IngredientResponse(BaseModel):

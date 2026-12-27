@@ -1,4 +1,4 @@
-﻿
+
 from datetime import datetime
 from typing import Any
 
@@ -8,13 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class TelemetryEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    eventId: str = Field(min_length=1)
+    eventId: str = Field(min_length=1, max_length=128)
     timestamp: datetime
-    sessionId: str | None
-    userId: str | None
+    sessionId: str | None = Field(max_length=128)
+    userId: str | None = Field(max_length=128)
     event_type: str = Field(min_length=1, max_length=100)
-    schemaVersion: str = Field(min_length=1)
-    requestId: str | None
+    schemaVersion: str = Field(min_length=1, max_length=32)
+    requestId: str | None = Field(max_length=128)
     properties: dict[str, Any]
 
     @field_validator("timestamp")

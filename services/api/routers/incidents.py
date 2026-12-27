@@ -1,3 +1,9 @@
+from services.api.incident_analysis import (
+    VALID_LOCATIONS,
+    VALID_CATEGORIES,
+    VALID_STATUSES,
+)
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
 
@@ -56,6 +62,31 @@ def create_incident(
     satisfaction_score: float | None = None,
     db: Session = Depends(get_db),
 ):
+
+    location_id = location_id.strip()
+    category = category.strip()
+    description = description.strip()
+    reporter_id = reporter_id.strip()
+    status = status.strip()
+
+    if location_id not in VALID_LOCATIONS:
+        raise HTTPException(status_code=422, detail="Invalid location")
+
+    if category not in VALID_CATEGORIES:
+        raise HTTPException(status_code=422, detail="Invalid category")
+
+    if status not in VALID_STATUSES:
+        raise HTTPException(status_code=422, detail="Invalid status")
+
+    if not 5 <= len(description) <= 2000:
+        raise HTTPException(status_code=422, detail="Invalid description length")
+
+    if not 1 <= len(reporter_id) <= 128:
+        raise HTTPException(status_code=422, detail="Invalid reporter")
+
+    if satisfaction_score is not None and not 1 <= satisfaction_score <= 5:
+        raise HTTPException(status_code=422, detail="Invalid satisfaction score")
+
     incident = Incident(
         location_id=location_id,
         category=category,
@@ -87,6 +118,11 @@ def update_incident_status(
             status_code=404,
             detail="Incidente no encontrado.",
         )
+
+    status = status.strip()
+
+    if status not in VALID_STATUSES:
+        raise HTTPException(status_code=422, detail="Invalid status")
 
     incident.status = status
 

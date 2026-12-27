@@ -1,7 +1,11 @@
+from fastapi import Depends
+from services.api.auth.dependencies import get_current_user
+
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from services.api.telemetry_guard import TelemetryGuard
 from sqlmodel import Session, select
 
 from services.api.auth.profiles_routes import router as profiles_router
@@ -27,6 +31,8 @@ app = FastAPI(
 # ============================================================
 # CORS
 # ============================================================
+
+app.add_middleware(TelemetryGuard)
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,7 +70,10 @@ def health_check():
 # INCIDENTS SUMMARY
 # ============================================================
 
-@app.get("/api/incidents/summary")
+@app.get(
+    "/api/incidents/summary",
+    dependencies=[Depends(get_current_user)],
+)
 def incidents_summary():
     """
     Devuelve el resumen de incidentes utilizado por el dashboard.

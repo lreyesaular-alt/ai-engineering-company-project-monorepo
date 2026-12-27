@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
 from services.api.auth.dependencies import get_current_user
@@ -180,8 +180,29 @@ def create_product(
         country=ingredient_data.country,
     )
 
-    db.add(ingredient)
-    db.commit()
+    try:
+        db.add(ingredient)
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+
+        existing = db.exec(
+            select(Ingredient).where(
+                Ingredient.sku == ingredient_data.sku
+            )
+        ).first()
+
+        if existing:
+            raise HTTPException(
+                status_code=400,
+                detail="Ingredient SKU already exists.",
+            ) from error
+
+        raise HTTPException(
+            status_code=409,
+            detail="Ingredient integrity conflict.",
+        ) from error
+
     db.refresh(ingredient)
 
     return build_ingredient_response(

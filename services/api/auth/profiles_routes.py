@@ -1,3 +1,5 @@
+from .db import synchronized_auth
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from .dependencies import get_current_user
@@ -19,6 +21,7 @@ def get_my_profile(current_user=Depends(get_current_user)):
 
 
 @router.put("/me", response_model=ProfilePublic)
+@synchronized_auth
 def update_my_profile(
     profile_data: ProfileCreate,
     current_user=Depends(get_current_user),
