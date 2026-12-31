@@ -139,7 +139,21 @@ def training_matrix(data):
 
 
 def fit_model(train):
-    """Fit the selected Random Forest on historical growth."""
+    """Fit the selected Random Forest on historical growth.
+
+    Random Forest was preferred to XGBoost because the small
+    training sample (84 supervised rows) favors a restrained
+    model with limited tuning complexity. Shallow trees and
+    larger leaves help control overfitting.
+
+    Feature importance and averaging across trees support
+    stakeholder explainability. A compact nine-configuration
+    search limits the tuning workload within the available
+    project time. XGBoost was not benchmarked, so no claim
+    of superior predictive accuracy is made.
+
+    Tree-based splits do not require feature scaling.
+    """
     X, y = training_matrix(train)
 
     model = RandomForestRegressor(**MODEL_PARAMS)
