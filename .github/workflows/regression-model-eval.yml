@@ -1,0 +1,41 @@
+﻿name: BrasaLand Regression Evaluation
+
+on:
+  push:
+    branches:
+      - feature/regression-model-eval
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install Python
+        run: uv python install 3.11.9
+
+      - name: Sync locked dependencies
+        run: uv sync --locked --python 3.11.9
+
+      - name: Verify Python version
+        run: uv run --locked python --version
+
+      - name: Run forecasting and regression tests
+        run: >
+          uv run --locked python -m pytest
+          tests/pipelines/test_sales_forecast.py
+          tests/pipelines/test_regression_model_eval.py
+          -v -p no:cacheprovider
