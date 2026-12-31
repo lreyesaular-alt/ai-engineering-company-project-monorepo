@@ -1,0 +1,61 @@
+{
+  "dataset_sha256": "a3e082d2a7161ef03b97c681e80083d952c6fc2629b54bfe994f144660fa130d",
+  "train_months": 96,
+  "test_months": 24,
+  "forecast_origin": "2023-12-01",
+  "forecast_strategy": "fixed_origin_recursive",
+  "model": "RandomForestRegressor",
+  "target": "year_over_year_revenue_growth",
+  "model_params": {
+    "n_estimators": 300,
+    "max_depth": 3,
+    "min_samples_leaf": 5,
+    "random_state": 42,
+    "n_jobs": -1
+  },
+  "random_forest": {
+    "mse_usd2": 3514804303.3437786,
+    "rmse_usd": 59285.78500234081,
+    "mae_usd": 48937.27470794303,
+    "mape_pct": 6.503407976287918,
+    "r2": 0.35421763349985236,
+    "bias_usd": 45354.13953601859,
+    "normalized_gini": 0.8086705367313703
+  },
+  "seasonal_baseline": {
+    "mse_usd2": 3524770092.817375,
+    "rmse_usd": 59369.77423586328,
+    "mae_usd": 48253.61000000001,
+    "mape_pct": 6.061713005465327,
+    "r2": 0.3523865980979157,
+    "bias_usd": -43576.435000000005,
+    "normalized_gini": 0.5856997875808679
+  },
+  "mse_reduction_pct": 0.2827358724446838,
+  "psi": {
+    "value": 2.2409830309169285,
+    "reference": "train_actual_revenue",
+    "current": "test_actual_revenue",
+    "bins": 5,
+    "smoothing": 0.5
+  },
+  "k2": {
+    "value": 0.35421763349985236,
+    "interpretation": "R2_score",
+    "status": "provisional_assumption",
+    "note": "The assignment does not define K2. R2 is used provisionally pending instructor confirmation."
+  },
+  "variability": {
+    "method": "validation_absolute_error_quantile",
+    "quantile": 0.9,
+    "months_1_12_half_width_usd": 50222.45816603035,
+    "months_13_24_half_width_usd": 66728.0978607178,
+    "validation_error_count": 72,
+    "covered_2024": 8,
+    "covered_2025": 7,
+    "covered_total": 15,
+    "observed_coverage_pct": 62.5,
+    "mean_width_usd": 116950.55602674815,
+    "calibrated_prediction_interval": false
+  }
+}
